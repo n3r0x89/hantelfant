@@ -19,7 +19,7 @@
    PICTURE: das laufende Workout selbst, große Zahlen
    COLOUR+TYPE: Gummi-Schwarz / weiß, Scheibenrot als Akzent; Barlow Condensed + Barlow
    LAYOUT: eine Spalte, Tab-Leiste unten, Bottom-Sheets */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0f12);--card:light-dark(#f2f1ef,#171a1f);--card2:light-dark(#e6e4e0,#20242b);--ink:light-dark(#121316,#f1f1ee);--mute:light-dark(#62656b,#9a9ea6);--line:light-dark(#dcdad5,#2a2f37);--red:#e2312b;--blue:#2c6be0;--yel:#f0b400;--grn:#16a05d;--sb:env(safe-area-inset-bottom,0px)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0f12);--card:light-dark(#f2f1ef,#171a1f);--card2:light-dark(#e6e4e0,#20242b);--ink:light-dark(#121316,#f1f1ee);--mute:light-dark(#62656b,#9a9ea6);--line:light-dark(#dcdad5,#2a2f37);--red:#e2312b;--blue:#2c6be0;--yel:#f0b400;--grn:#16a05d;--sb:env(safe-area-inset-bottom,0px);--mb:light-dark(#c9c6c0,#454b55);--mz:light-dark(#e2dfda,#2c323b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -114,6 +114,11 @@ tr.done .ck{background:var(--grn);color:#fff}
 .bars div.z{background:var(--card2)}
 .bars span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:11px;color:var(--mute)}
 .chart svg{width:100%;height:auto;display:block}
+.body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;max-width:360px;margin:8px auto 4px}
+.body svg{width:100%;height:auto;display:block}.body .cap{text-align:center;font-size:12px;color:var(--mute)}
+.lg{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;font-size:12px;color:var(--mute);margin:6px 0}
+.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+
 .pr{color:var(--yel);font-weight:700}
 </style>
 <div class="sheet" id="sheet" hidden><div class="sheet-bg" data-act="closeSheet"></div><div class="sheet-card" id="sheetCard"></div></div>
@@ -379,6 +384,37 @@ function exStats(exId,ws=S.workouts){
 const wVol=w=>w.exercises.reduce((a,e)=>a+e.sets.reduce((b,s)=>b+(s.t==='W'?0:(s.kg||0)*(s.reps||0)),0),0);
 const wSets=w=>w.exercises.reduce((a,e)=>a+e.sets.length,0);
 
+
+/* ---------- Muskelkarte (Woche ab Montag) ---------- */
+const SEC={Brust:{Trizeps:.5,Schultern:.5},Rücken:{Bizeps:.5,Nacken:.3},Schultern:{Trizeps:.3},Quadrizeps:{Gesäß:.5},Beinbeuger:{Gesäß:.5},Gesäß:{Beinbeuger:.5},'Unterer Rücken':{Gesäß:.3,Beinbeuger:.3},Ganzkörper:{Quadrizeps:1,Gesäß:1,Schultern:.5,Rücken:.5},Cardio:{Quadrizeps:.5,Waden:.5}};
+function weekStart(){const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate()-((n.getDay()+6)%7)).getTime()}
+function muscleSets(ws){const r={};const add=(m,v)=>{r[m]=(r[m]||0)+v};
+  for(const w of ws)for(const e of w.exercises){const m=EX(e.exId).m,n=e.sets.filter(s=>s.t!=='W').length;if(!n)continue;
+    if(!['Ganzkörper','Cardio'].includes(m))add(m,n);for(const[k,v]of Object.entries(SEC[m]||{}))add(k,n*v)}
+  return r}
+const LV=[0,1,4,8,12],lvOf=v=>v>=12?4:v>=8?3:v>=4?2:v>0?1:0;
+const LVC=['var(--mz)','color-mix(in srgb,var(--red) 30%,var(--mz))','color-mix(in srgb,var(--red) 55%,var(--mz))','color-mix(in srgb,var(--red) 80%,var(--mz))','var(--red)'];
+/* Formen: [Muskel, SVG-Element] – linke Körperhälfte, wird gespiegelt; 'c' = Mitte */
+const FRONT=[['Nacken','<path d="M52 31 L40 39 L54 37Z"/>'],['Schultern','<ellipse cx="35" cy="46" rx="8.5" ry="9.5"/>'],['Brust','<path d="M59 39 L44 41 Q38 51 44 59 Q52 63 59 59Z"/>'],
+ ['Bizeps','<ellipse cx="31" cy="66" rx="5.5" ry="11"/>'],['Unterarme','<ellipse cx="27" cy="91" rx="4.6" ry="13" transform="rotate(8 27 91)"/>'],['Bauch','<path d="M44 63 Q41 80 45 98 L50 100 L50 64Z"/>'],
+ ['Abduktoren','<ellipse cx="42" cy="110" rx="4.5" ry="8"/>'],['Quadrizeps','<ellipse cx="49" cy="136" rx="8.5" ry="23"/>'],['Adduktoren','<ellipse cx="56.5" cy="123" rx="3" ry="12"/>'],['Waden','<ellipse cx="47.5" cy="183" rx="4.5" ry="15"/>']];
+const FRONT_C=[['Bauch','<rect x="52" y="62" width="16" height="38" rx="5"/>']];
+const BACK=[['Schultern','<ellipse cx="35" cy="46" rx="8.5" ry="9.5"/>'],['Rücken','<path d="M57 48 L43 50 Q40 70 50 86 L57 80Z"/>'],['Trizeps','<ellipse cx="31" cy="66" rx="5.5" ry="11"/>'],
+ ['Unterarme','<ellipse cx="27" cy="91" rx="4.6" ry="13" transform="rotate(8 27 91)"/>'],['Abduktoren','<ellipse cx="43" cy="101" rx="4" ry="6"/>'],['Gesäß','<ellipse cx="51.5" cy="110" rx="8.5" ry="10"/>'],
+ ['Beinbeuger','<ellipse cx="50" cy="141" rx="8" ry="20"/>'],['Waden','<ellipse cx="50" cy="181" rx="7" ry="14"/>']];
+const BACK_C=[['Nacken','<path d="M60 29 L43 41 L60 60 L77 41Z"/>'],['Unterer Rücken','<rect x="52" y="80" width="16" height="18" rx="4"/>']];
+const SKEL='<circle cx="60" cy="16" r="11"/><rect x="55" y="25" width="10" height="8" rx="3"/>';
+const SKEL_L='<circle cx="24" cy="108" r="4"/><ellipse cx="49" cy="203" rx="5" ry="4"/><polyline points="35,44 30,76 25,104" fill="none" stroke="var(--mb)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><polyline points="51,104 49.5,160 49,198" fill="none" stroke="var(--mb)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>';
+const TORSO='<path d="M46 34 Q36 36 34 46 L40 60 Q38 80 40 100 Q44 112 60 112 Q76 112 80 100 Q82 80 80 60 L86 46 Q84 36 74 34Z"/>';
+function bodySvg(shapes,center,ms,cap){const f=m=>LVC[lvOf(ms[m]||0)];
+  const g=shapes.map(([m,s])=>s.replace(/^<(\w+)/,`<$1 fill="${f(m)}"`)).join('');
+  return `<div><svg viewBox="10 2 100 210" role="img" aria-label="${cap}"><g fill="var(--mb)">${SKEL}${TORSO}${SKEL_L}<g transform="translate(120,0) scale(-1,1)">${SKEL_L}</g></g>${center.map(([m,s])=>s.replace(/^<(\w+)/,`<$1 fill="${f(m)}"`)).join('')}${g}<g transform="translate(120,0) scale(-1,1)">${g}</g></svg><div class="cap">${cap}</div></div>`}
+function bodyCard(){const ws=S.workouts.filter(w=>w.start>=weekStart()),ms=muscleSets(ws);
+  const top=Object.entries(ms).filter(([m])=>MUSCLES.includes(m)&&m!=='Ganzkörper'&&m!=='Cardio').sort((a,b)=>b[1]-a[1]);
+  return `<div class="card"><div class="row"><b class="grow">Muskeln diese Woche</b><span class="mute sm">seit Mo., ${new Date(weekStart()).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})} · ${ws.length} Training${ws.length===1?'':'s'}</span></div>
+  <div class="body">${bodySvg(FRONT,FRONT_C,ms,'Vorne')}${bodySvg(BACK,BACK_C,ms,'Hinten')}</div>
+  <div class="lg"><span><i style="background:${LVC[1]}"></i>1–3</span><span><i style="background:${LVC[2]}"></i>4–7</span><span><i style="background:${LVC[3]}"></i>8–11</span><span><i style="background:${LVC[4]}"></i>12+ Sätze</span></div>
+  ${top.length?`<div class="sm" style="text-align:center">${top.map(([m,v])=>`<span class="chip" style="margin:2px">${esc(m)} ${Math.round(v)}</span>`).join('')}</div>`:'<div class="sm mute" style="text-align:center">Noch kein Training diese Woche – leg los!</div>'}</div>`}
 /* ---------- Sheets ---------- */
 let sheets=[];
 function openSheet(fn){sheets.push(fn);drawSheet()}
@@ -440,7 +476,7 @@ VIEWS.history=()=>{$('#title').textContent='Verlauf';
   const mx=Math.max(1,...weeks),m30=ws.filter(w=>w.start>Date.now()-30*864e5);
   let streak=0;for(let k=7;k>=0&&weeks[k];k--)streak++;
   return `<div class="stats"><div class="stat"><b>${weeks[7]}</b><span>diese Woche</span></div><div class="stat"><b>${streak} Wo.</b><span>Serie</span></div><div class="stat"><b>${vol(m30.reduce((a,w)=>a+wVol(w),0))}</b><span>Volumen 30 T.</span></div></div>
-  <div class="card" style="margin-top:12px;padding-bottom:26px"><div class="sm mute">Trainings pro Woche</div><div class="bars">${weeks.map((c,k)=>`<div class="${c?'':'z'}" style="height:${c/mx*100}%"><span>${k===7?'jetzt':'-'+(7-k)}</span></div>`).join('')}</div></div>
+  <div style="height:12px"></div>${bodyCard()}<div class="card" style="padding-bottom:26px"><div class="sm mute">Trainings pro Woche</div><div class="bars">${weeks.map((c,k)=>`<div class="${c?'':'z'}" style="height:${c/mx*100}%"><span>${k===7?'jetzt':'-'+(7-k)}</span></div>`).join('')}</div></div>
   <div class="sec">${ws.length} Trainings</div>${ws.map(wCard).join('')}`};
 
 let exq='',exm='',exe='';
@@ -534,6 +570,7 @@ function finishNow(){
   S.workouts.push(w);S.active=null;rest=null;drawRest();save();view='history';render();
   openSheet(()=>`<div style="text-align:center;padding:10px 0"><div style="font-size:48px">🐘</div><h1>Törööö!</h1><p class="mute">${esc(w.name)}</p></div>
   <div class="stats"><div class="stat"><b>${dur(w.end-w.start)}</b><span>Dauer</span></div><div class="stat"><b>${vol(wVol(w))}</b><span>Volumen</span></div><div class="stat"><b>${wSets(w)}</b><span>Sätze</span></div></div>
+  <div style="height:12px"></div>${bodyCard()}
   ${w.prs.length?`<div class="card" style="margin-top:12px"><b class="pr">🏆 ${w.prs.length} neue Rekorde</b><div class="sm">${w.prs.map(esc).join('<br>')}</div></div>`:''}
   <button class="pri" style="width:100%;margin-top:14px" data-act="closeSheet">Fertig</button>`)}
 
