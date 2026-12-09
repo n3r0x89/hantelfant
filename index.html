@@ -120,12 +120,13 @@ tr.done .ck{background:var(--grn);color:#fff}
 .lg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
 
 .pr{color:var(--yel);font-weight:700}
+.live{display:flex;align-items:center;gap:10px;background:var(--red);color:#fff;cursor:pointer}.live .clock{font-size:28px}
 </style>
 <div class="sheet" id="sheet" hidden><div class="sheet-bg" data-act="closeSheet"></div><div class="sheet-card" id="sheetCard"></div></div>
 
 <nav class="nav" id="nav">
+<button data-act="go" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Start</button>
 <button data-act="go" data-v="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12"/></svg>Training</button>
-<button data-act="go" data-v="routines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Routinen</button>
 <button data-act="go" data-v="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Verlauf</button>
 <button data-act="go" data-v="exercises"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>Übungen</button>
 <button data-act="go" data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>Profil</button>
@@ -428,17 +429,15 @@ function ask(msg,ok,cb){askCb=cb;openSheet(()=>`<h3 style="margin:6px 0 16px">${
 const head=(t,extra='')=>`<div class="sh-head"><h2>${esc(t)}</h2>${extra}<button class="ghost" data-act="closeSheet" aria-label="Schließen">✕</button></div>`;
 
 /* ---------- Ansichten ---------- */
-let view='train';
+let view='home';
 const VIEWS={};
 VIEWS.train=()=>{
   const A=S.active;
   if(!A){
-    $('#title').textContent='Hantelfant';
-    const last=sorted()[0];
+    $('#title').textContent='Training';
     return `<button class="pri" style="width:100%;min-height:56px;font-size:18px" data-act="startEmpty">+ Leeres Training starten</button>
-    <div class="sec">Routinen</div>
-    ${S.routines.length?S.routines.map(r=>`<div class="card"><div class="row"><div class="grow"><h3>${esc(r.name)}</h3><div class="mute sm">${r.items.map(i=>esc(EX(i.exId).n)).join(' · ')}</div></div><button class="pri" data-act="startRoutine" data-id="${r.id}">Start</button></div></div>`).join(''):`<div class="empty">Noch keine Routinen. <button data-act="go" data-v="routines">Routine anlegen</button></div>`}
-    ${last?`<div class="sec">Letztes Training</div>${wCard(last)}`:''}`}
+    <div class="row" style="margin:22px 0 10px"><div class="sec grow" style="margin:0">Meine Routinen</div><button data-act="newRoutine">+ Neue Routine</button></div>
+    ${S.routines.map(r=>`<div class="card"><div class="row"><div class="grow" data-act="editRoutine" data-id="${r.id}" style="cursor:pointer"><h3>${esc(r.name)}</h3><div class="mute sm">${r.items.length} Übungen · ${r.items.map(i=>esc(EX(i.exId).n)).join(', ')}</div></div><button class="ghost" data-act="routineMenu" data-id="${r.id}" aria-label="Optionen">⋯</button><button class="pri" data-act="startRoutine" data-id="${r.id}">Start</button></div></div>`).join('')||'<div class="empty">Noch keine Routinen – leg deine erste an.</div>'}`}
   $('#title').textContent='Workout';
   return `<div class="wk-head"><div class="grow" style="flex:1"><input data-f="wname" value="${esc(A.name)}" aria-label="Name des Trainings"><div class="mute sm">${dday(A.start)}</div></div><div style="text-align:right"><div class="clock" id="wtime">${clock((Date.now()-A.start)/1000)}</div><div class="mute sm" id="wsum">${actSummary()}</div></div></div>
   ${A.exercises.map(exCard).join('')||'<div class="empty">Füge deine erste Übung hinzu.</div>'}
@@ -467,10 +466,23 @@ function wCard(w){const prs=w.prs||[];return `<div class="card" data-act="wDetai
   <div class="row sm mute" style="margin:4px 0 8px"><span>⏱ ${dur(w.end-w.start)}</span><span>· ${vol(wVol(w))}</span><span>· ${wSets(w)} Sätze</span>${prs.length?`<span class="pr">· ${prs.length} PR</span>`:''}</div>
   <div class="sm">${w.exercises.map(e=>`${e.sets.length}× ${esc(EX(e.exId).n)}`).join('<br>')}</div></div>`}
 
-VIEWS.routines=()=>{$('#title').textContent='Routinen';
-  return `<button class="pri" style="width:100%" data-act="newRoutine">+ Neue Routine</button><div style="height:12px"></div>
-  ${S.routines.map(r=>`<div class="card"><h3>${esc(r.name)}</h3><div class="sm mute" style="margin:4px 0 10px">${r.items.map(i=>`${i.sets}× ${esc(EX(i.exId).n)} <span>(${i.rmin}–${i.rmax})</span>`).join('<br>')}</div>
-  <div class="row"><button class="pri grow" data-act="startRoutine" data-id="${r.id}">Starten</button><button data-act="editRoutine" data-id="${r.id}">Bearbeiten</button><button class="danger" data-act="delRoutine" data-id="${r.id}">Löschen</button></div></div>`).join('')||'<div class="empty">Noch keine Routinen.</div>'}`};
+VIEWS.routines=()=>{view='train';return VIEWS.train()};
+
+VIEWS.home=()=>{$('#title').textContent='Hantelfant';
+  const ws=S.workouts.filter(w=>w.start>=weekStart()),last=sorted()[0],A=S.active;
+  const sets=ws.reduce((a,w)=>a+wSets(w),0),v=ws.reduce((a,w)=>a+wVol(w),0);
+  return `<div class="mute sm" style="margin:-4px 0 12px">${new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</div>
+  ${A?`<div class="card live" data-act="go" data-v="train"><div class="grow"><b>Workout läuft</b><div class="sm">${esc(A.name)} · ${actSummary()}</div></div><span class="clock" id="wtime">${clock((Date.now()-A.start)/1000)}</span></div>`
+     :`<button class="pri" style="width:100%;min-height:56px;font-size:18px;margin-bottom:12px" data-act="go" data-v="train">Training starten</button>`}
+  <div class="stats"><div class="stat"><b>${ws.length}</b><span>Trainings diese Woche</span></div><div class="stat"><b>${sets}</b><span>Sätze</span></div><div class="stat"><b>${vol(v)}</b><span>Volumen</span></div></div>
+  <div style="height:12px"></div>${bodyCard()}
+  <div class="sec">Letztes Training</div>${last?lastCard(last):'<div class="card empty">Hier erscheint dein letztes Training.<br><span class="sm">Tipp: Unter Profil kannst du deine Daten aus Hevy übernehmen.</span></div>'}`};
+function lastCard(w){const prs=w.prs||[];
+  return `<div class="card"><div class="row" data-act="wDetail" data-id="${w.id}" style="cursor:pointer"><div class="grow"><h3>${esc(w.name)}</h3><div class="mute sm">${dday(w.start)}</div></div><span class="mute">›</span></div>
+  <div class="row" style="margin:10px 0 4px"><span class="chip">⏱ ${dur(w.end-w.start)}</span><span class="chip">${vol(wVol(w))}</span><span class="chip">${wSets(w)} Sätze</span>${prs.length?`<span class="chip pr">🏆 ${prs.length} PR</span>`:''}</div>
+  <div class="list">${w.exercises.map(e=>{const ex=EX(e.exId),ws=e.sets.filter(s=>s.t!=='W');let best=ws[0];for(const s of ws)if(ex.ty==='w'?e1(s.kg,s.reps)>e1(best.kg,best.reps):(s.reps||s.sec||s.km)>(best.reps||best.sec||best.km))best=s;
+    return `<div class="it" data-act="exInfo" data-id="${ex.id}">${thumb(ex)}<div class="grow">${esc(ex.n)}<small>${e.sets.length} Sätze${best?` · Bester: ${pvTxt(best,ex.ty).replace('×',' kg × ')}`:''}</small></div></div>`}).join('')}</div>
+  <div class="row" style="margin-top:10px"><button class="grow" data-act="wDetail" data-id="${w.id}">Details</button><button class="grow" data-act="repeatW" data-id="${w.id}">Wiederholen</button></div></div>`}
 
 VIEWS.history=()=>{$('#title').textContent='Verlauf';
   const ws=sorted();if(!ws.length)return '<div class="empty">Noch keine Trainings. Nach deinem ersten Workout siehst du hier Verlauf, Volumen und Rekorde.</div>';
@@ -479,7 +491,7 @@ VIEWS.history=()=>{$('#title').textContent='Verlauf';
   const mx=Math.max(1,...weeks),m30=ws.filter(w=>w.start>Date.now()-30*864e5);
   let streak=0;for(let k=7;k>=0&&weeks[k];k--)streak++;
   return `<div class="stats"><div class="stat"><b>${weeks[7]}</b><span>diese Woche</span></div><div class="stat"><b>${streak} Wo.</b><span>Serie</span></div><div class="stat"><b>${vol(m30.reduce((a,w)=>a+wVol(w),0))}</b><span>Volumen 30 T.</span></div></div>
-  <div style="height:12px"></div>${bodyCard()}<div class="card" style="padding-bottom:26px"><div class="sm mute">Trainings pro Woche</div><div class="bars">${weeks.map((c,k)=>`<div class="${c?'':'z'}" style="height:${c/mx*100}%"><span>${k===7?'jetzt':'-'+(7-k)}</span></div>`).join('')}</div></div>
+  <div class="card" style="margin-top:12px;padding-bottom:26px"><div class="sm mute">Trainings pro Woche</div><div class="bars">${weeks.map((c,k)=>`<div class="${c?'':'z'}" style="height:${c/mx*100}%"><span>${k===7?'jetzt':'-'+(7-k)}</span></div>`).join('')}</div></div>
   <div class="sec">${ws.length} Trainings</div>${ws.map(wCard).join('')}`};
 
 let exq='',exm='',exe='';
@@ -506,11 +518,10 @@ VIEWS.settings=()=>{$('#title').textContent='Profil';const st=S.settings;
   <p class="sm mute" style="margin-top:0">Alles wird nur auf diesem Gerät gespeichert. Mach ab und zu ein Backup.</p>
   <div class="row"><button class="grow" data-act="exportData">Backup exportieren</button><label class="grow" style="display:block"><input type="file" accept=".json,.csv,text/csv,application/json" data-f="importFile" hidden><span style="display:flex;align-items:center;justify-content:center;min-height:44px;background:var(--card2);border-radius:10px;font-weight:600;cursor:pointer">Backup / Hevy-CSV laden</span></label></div>
   <p class="sm mute">Von Hevy umziehen: In Hevy unter Profil → Einstellungen → Daten exportieren die CSV holen und hier laden.</p>
-  <button class="danger" data-act="wipe">Alle Daten löschen</button></div>
-  <div class="sec">Als Nächstes geplant</div><div class="card sm">📅 Trainingsplan & Kalender mit Erinnerungen und Deload-Wochen<br>⚖️ Körpergewicht, Maße, Kalorien & Protein<br>🤖 KI erstellt und passt Trainingspläne an<br>📱 Umbau zur installierbaren App</div>`};
+  <button class="danger" data-act="wipe">Alle Daten löschen</button></div>`};
 
 /* ---------- Rendern & Timer ---------- */
-function render(){$('#main').innerHTML=VIEWS[view]();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));$('#topx').innerHTML=S.active&&view!=='train'?`<button class="pri" data-act="go" data-v="train">Workout ⏱</button>`:''}
+function render(){$('#main').innerHTML=VIEWS[view]();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));$('#topx').innerHTML=S.active&&view!=='train'&&view!=='home'?`<button class="pri" data-act="go" data-v="train">Workout ⏱</button>`:''}
 let rest=null,ac=null;
 function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
 function beep(){try{vibrate();if(!ac)return;[0,.3,.6].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.25,ac.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d+.25);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.26)})}catch(e){}}
@@ -571,7 +582,7 @@ function finishNow(){
   for(const e of exs){const ex=EX(e.exId);if(!lastSession(e.exId))continue;const old=exStats(e.exId),nw=exStats(e.exId,[w]);
     if(ex.ty==='w'){if(nw.kg>old.kg)w.prs.push(`${ex.n}: ${fmt(nw.kg)} kg Max.`);if(nw.e1>old.e1+.01)w.prs.push(`${ex.n}: 1RM ≈ ${fmt(nw.e1,1)} kg`)}
     else if(ex.ty==='r'&&nw.reps>old.reps)w.prs.push(`${ex.n}: ${nw.reps} Wdh.`)}
-  S.workouts.push(w);S.active=null;rest=null;drawRest();save();view='history';render();
+  S.workouts.push(w);S.active=null;rest=null;drawRest();save();view='home';render();
   openSheet(()=>`<div style="text-align:center;padding:10px 0"><div style="font-size:48px">🐘</div><h1>Törööö!</h1><p class="mute">${esc(w.name)}</p></div>
   <div class="stats"><div class="stat"><b>${dur(w.end-w.start)}</b><span>Dauer</span></div><div class="stat"><b>${vol(wVol(w))}</b><span>Volumen</span></div><div class="stat"><b>${wSets(w)}</b><span>Sätze</span></div></div>
   <div style="height:12px"></div>${bodyCard()}
@@ -615,11 +626,13 @@ const ACT={
   w2routine:d=>{const w=S.workouts.find(x=>x.id===d.id);draft={id:uid(),isNew:1,name:w.name,items:w.exercises.map(e=>({exId:e.exId,sets:e.sets.filter(s=>s.t!=='W').length||1,rmin:8,rmax:12,rest:S.settings.rest}))};openSheet(routineSheet)},
   newRoutine:()=>{draft={id:uid(),isNew:1,name:'',items:[]};openSheet(routineSheet)},
   editRoutine:d=>{const r=S.routines.find(x=>x.id===d.id);draft=JSON.parse(JSON.stringify(r));openSheet(routineSheet)},
-  delRoutine:d=>ask('Routine löschen?','Löschen',()=>{S.routines=S.routines.filter(r=>r.id!==d.id);save()}),
+  routineMenu:d=>{const r=S.routines.find(x=>x.id===d.id);openSheet(()=>`${head(r.name)}<button style="width:100%" data-act="editRoutine" data-id="${r.id}">Bearbeiten</button><button style="width:100%;margin-top:8px" data-act="dupRoutine" data-id="${r.id}">Duplizieren</button><button class="danger" style="width:100%;margin-top:8px" data-act="delRoutine" data-id="${r.id}">Löschen</button>`)},
+  dupRoutine:d=>{const r=S.routines.find(x=>x.id===d.id);S.routines.push({...JSON.parse(JSON.stringify(r)),id:uid(),name:r.name+' (Kopie)'});save();sheets=[];drawSheet();render()},
+  delRoutine:d=>ask('Routine löschen?','Löschen',()=>{S.routines=S.routines.filter(r=>r.id!==d.id);save();sheets=[];drawSheet()}),
   rAdd:()=>openPicker(ids=>{ids.forEach(id=>{const t=EX(id).ty;draft.items.push({exId:id,sets:3,rmin:t==='w'?8:10,rmax:t==='w'?12:15,rest:S.settings.rest})})}),
   rMove:d=>{const a=draft.items,i=+d.i,j=i+ +d.d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];drawSheet()},
   rDel:d=>{draft.items.splice(+d.i,1);drawSheet()},
-  rSave:()=>{if(!draft.name.trim())draft.name='Routine '+(S.routines.length+1);const{isNew,...r}=draft;const i=S.routines.findIndex(x=>x.id===r.id);i<0?S.routines.push(r):S.routines[i]=r;save();sheets=[];drawSheet();view='routines';render()},
+  rSave:()=>{if(!draft.name.trim())draft.name='Routine '+(S.routines.length+1);const{isNew,...r}=draft;const i=S.routines.findIndex(x=>x.id===r.id);i<0?S.routines.push(r):S.routines[i]=r;save();sheets=[];drawSheet();view='train';render()},
   newCustom:()=>{const c={n:exq,m:exm||'Brust',e:exe||'Maschine',ty:'w'};window._c=c;openSheet(()=>`${head('Eigene Übung')}
     <label class="lbl">Name (z. B. Gerät aus deinem Studio)</label><input data-f="cf" data-k="n" value="${esc(c.n)}" placeholder="z. B. Gym80 Brustpresse sitzend">
     <label class="lbl">Muskelgruppe</label><select data-f="cf" data-k="m">${MUSCLES.map(x=>`<option ${x===c.m?'selected':''}>${x}</option>`).join('')}</select>
