@@ -46,10 +46,12 @@ main{max-width:720px;margin:0 auto;padding:14px 14px calc(170px + var(--sb))}
 .nav button.on{color:var(--ink)}.nav svg{width:24px;height:24px}
 .nav button.on svg{color:var(--red)}
 .nav .mid{position:relative;min-height:56px}
-.nav .mid svg{position:absolute;left:50%;top:-38px;transform:translateX(-50%);width:62px;height:62px;padding:14px;border-radius:50%;background:var(--red);color:#fff!important;box-shadow:0 6px 18px color-mix(in srgb,var(--red) 55%,transparent),0 0 0 5px var(--bg)}
+.nav .mid .orb{position:absolute;left:50%;top:-40px;transform:translateX(-50%);width:66px;height:66px;display:grid;place-items:center;border-radius:50%;background:var(--red);box-shadow:0 6px 18px color-mix(in srgb,var(--red) 55%,transparent),0 0 0 5px var(--bg)}
 .nav .mid b{margin-top:auto;font-weight:600}
 .nav .mid.on b{color:var(--ink)}
-.nav .mid.live svg{animation:pulse 1.6s ease-in-out infinite}
+.nav .mid .orb img{width:50px;height:auto;margin-top:2px}
+.nav .mid:active .orb{transform:translateX(-50%) scale(.94)}
+.nav .mid.live .orb{animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 5px var(--bg),0 0 0 12px color-mix(in srgb,var(--red) 35%,transparent)}}
 .card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -150,7 +152,7 @@ tr.done .ck{background:var(--grn);color:#fff}
 <nav class="nav" id="nav">
 <button data-act="go" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Start</button>
 <button data-act="go" data-v="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Verlauf</button>
-<button data-act="go" data-v="train" class="mid" aria-label="Training"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h20M4.5 3.5v5M19.5 3.5v5"/><circle cx="12" cy="9.3" r="1.7" fill="currentColor"/><path d="M7.5 6l3 5.2h3l3-5.2M10.5 11.2 10 15.5l-2 5M13.5 11.2l.5 4.3 2 5"/></svg><b>Training</b></button>
+<button data-act="go" data-v="train" class="mid" aria-label="Training"><span class="orb"><img src="img/hantelfant-btn.png" alt=""></span><b>Training</b></button>
 <button data-act="go" data-v="exercises"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>Übungen</button>
 <button data-act="go" data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>Profil</button>
 </nav>
