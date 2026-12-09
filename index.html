@@ -419,6 +419,20 @@ function bodyCard(){const ws=S.workouts.filter(w=>w.start>=weekStart()),ms=muscl
   <div class="body">${bodyImg('front',ms,'Vorne')}${bodyImg('back',ms,'Hinten')}</div>
   <div class="lg"><span><i style="background:${LVC[1]}"></i>1–3</span><span><i style="background:${LVC[2]}"></i>4–7</span><span><i style="background:${LVC[3]}"></i>8–11</span><span><i style="background:${LVC[4]}"></i>12+ Sätze</span></div>
   ${top.length?`<div class="sm" style="text-align:center">${top.map(([m,v])=>`<span class="chip" style="margin:2px">${esc(m)} ${Math.round(v)}</span>`).join('')}</div>`:'<div class="sm mute" style="text-align:center">Noch kein Training diese Woche – leg los!</div>'}</div>`}
+
+/* ---------- Routinen teilen ---------- */
+const b64e=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));
+function routineCode(r){const cus=[...new Set(r.items.map(i=>i.exId).filter(id=>id.startsWith('c_')))].map(id=>MAP[id]).filter(Boolean);
+  return b64e(JSON.stringify({v:1,n:r.name,i:r.items.map(i=>[i.exId,i.sets,i.rmin,i.rmax,i.rest]),c:cus}))}
+function routineLink(r){return location.origin+location.pathname+'#r='+routineCode(r)}
+function parseRoutine(txt){const m=String(txt).trim().match(/(?:#r=)?([A-Za-z0-9_-]{20,})\s*$/);if(!m)throw 0;const d=JSON.parse(b64d(m[1]));if(!d.n||!Array.isArray(d.i))throw 0;return d}
+let incoming=null;
+function showIncoming(d){incoming=d;openSheet(()=>`${head('Routine empfangen')}<h3>${esc(d.n)}</h3><div class="list" style="margin:8px 0 14px">${d.i.map(([id,s,a,b])=>{const x=MAP[id]||(d.c||[]).find(c=>c.id===id)||{id,n:id,m:'',e:'Sonstiges'};return `<div class="it" style="cursor:default">${thumb(x)}<div class="grow">${esc(x.n)}<small>${s} Sätze · ${a}–${b} Wdh.</small></div></div>`}).join('')}</div>
+  <button class="pri" style="width:100%" data-act="acceptRoutine">Zu meinen Routinen hinzufügen</button>`)}
+function checkHash(){const m=location.hash.match(/^#r=(.+)$/);if(!m)return;try{showIncoming(parseRoutine(m[1]))}catch(e){info('Der Routine-Link ist ungültig oder unvollständig.')}
+  try{history.replaceState(null,'',location.pathname)}catch(e){}}
+window.addEventListener('hashchange',checkHash);
 /* ---------- Sheets ---------- */
 let sheets=[];
 function openSheet(fn){sheets.push(fn);drawSheet()}
@@ -436,7 +450,7 @@ VIEWS.train=()=>{
   if(!A){
     $('#title').textContent='Training';
     return `<button class="pri" style="width:100%;min-height:56px;font-size:18px" data-act="startEmpty">+ Leeres Training starten</button>
-    <div class="row" style="margin:22px 0 10px"><div class="sec grow" style="margin:0">Meine Routinen</div><button data-act="newRoutine">+ Neue Routine</button></div>
+    <div class="row" style="margin:22px 0 10px"><div class="sec grow" style="margin:0">Meine Routinen</div><button data-act="importRoutine">Importieren</button><button data-act="newRoutine">+ Neu</button></div>
     ${S.routines.map(r=>`<div class="card"><div class="row"><div class="grow" data-act="editRoutine" data-id="${r.id}" style="cursor:pointer"><h3>${esc(r.name)}</h3><div class="mute sm">${r.items.length} Übungen · ${r.items.map(i=>esc(EX(i.exId).n)).join(', ')}</div></div><button class="ghost" data-act="routineMenu" data-id="${r.id}" aria-label="Optionen">⋯</button><button class="pri" data-act="startRoutine" data-id="${r.id}">Start</button></div></div>`).join('')||'<div class="empty">Noch keine Routinen – leg deine erste an.</div>'}`}
   $('#title').textContent='Workout';
   return `<div class="wk-head"><div class="grow" style="flex:1"><input data-f="wname" value="${esc(A.name)}" aria-label="Name des Trainings"><div class="mute sm">${dday(A.start)}</div></div><div style="text-align:right"><div class="clock" id="wtime">${clock((Date.now()-A.start)/1000)}</div><div class="mute sm" id="wsum">${actSummary()}</div></div></div>
@@ -626,7 +640,19 @@ const ACT={
   w2routine:d=>{const w=S.workouts.find(x=>x.id===d.id);draft={id:uid(),isNew:1,name:w.name,items:w.exercises.map(e=>({exId:e.exId,sets:e.sets.filter(s=>s.t!=='W').length||1,rmin:8,rmax:12,rest:S.settings.rest}))};openSheet(routineSheet)},
   newRoutine:()=>{draft={id:uid(),isNew:1,name:'',items:[]};openSheet(routineSheet)},
   editRoutine:d=>{const r=S.routines.find(x=>x.id===d.id);draft=JSON.parse(JSON.stringify(r));openSheet(routineSheet)},
-  routineMenu:d=>{const r=S.routines.find(x=>x.id===d.id);openSheet(()=>`${head(r.name)}<button style="width:100%" data-act="editRoutine" data-id="${r.id}">Bearbeiten</button><button style="width:100%;margin-top:8px" data-act="dupRoutine" data-id="${r.id}">Duplizieren</button><button class="danger" style="width:100%;margin-top:8px" data-act="delRoutine" data-id="${r.id}">Löschen</button>`)},
+  shareRoutine:(d,el)=>{const r=S.routines.find(x=>x.id===d.id),link=routineLink(r);
+    if(navigator.share){navigator.share({title:'Hantelfant-Routine: '+r.name,text:'Meine Routine „'+r.name+'“ für Hantelfant – Link öffnen und importieren:',url:link}).catch(()=>{});return}
+    openSheet(()=>`${head('Routine teilen')}<p class="sm mute">Schick diesen Link per WhatsApp o. Ä. Wer ihn öffnet, kann die Routine in seine Hantelfant-App übernehmen.</p><textarea readonly id="shareTxt">${esc(link)}</textarea><button class="pri" style="width:100%;margin-top:8px" data-act="copyShare">Link kopieren</button>`)},
+  copyShare:(d,el)=>{const t=$('#shareTxt').value;(navigator.clipboard?.writeText(t)||Promise.reject()).then(()=>el.textContent='Kopiert ✓',()=>{$('#shareTxt').select();el.textContent='Markiert – jetzt kopieren'})},
+  importRoutine:()=>openSheet(()=>`${head('Routine importieren')}<p class="sm mute">Füge hier den Link oder Code ein, den du bekommen hast.</p><textarea id="impTxt" placeholder="https://…#r=…"></textarea><button class="pri" style="width:100%;margin-top:8px" data-act="doImportRoutine">Weiter</button>`),
+  doImportRoutine:()=>{let d;try{d=parseRoutine($('#impTxt').value)}catch(e){$('#impTxt').style.borderColor='var(--red)';return}sheets.pop();showIncoming(d)},
+  acceptRoutine:()=>{const d=incoming;if(!d)return;const idmap={};
+    for(const c of d.c||[]){const same=S.custom.find(x=>x.n.toLowerCase()===String(c.n).toLowerCase())||(matchName(c.n)&&{id:matchName(c.n)});
+      if(same)idmap[c.id]=same.id;else{const id='c_'+uid();S.custom.push({id,n:String(c.n),m:c.m||'Sonstiges',e:c.e||'Sonstiges',ty:c.ty||'w'});idmap[c.id]=id}}
+    reMap();let name=String(d.n);if(S.routines.some(r=>r.name===name))name+=' (geteilt)';
+    S.routines.push({id:uid(),name,items:d.i.map(([id,s,a,b,r])=>({exId:idmap[id]||id,sets:+s||3,rmin:+a||8,rmax:+b||12,rest:+r||S.settings.rest}))});
+    incoming=null;save();sheets=[];drawSheet();view='train';render();info('Routine „'+name+'“ hinzugefügt.')},
+  routineMenu:d=>{const r=S.routines.find(x=>x.id===d.id);openSheet(()=>`${head(r.name)}<button style="width:100%" data-act="editRoutine" data-id="${r.id}">Bearbeiten</button><button style="width:100%;margin-top:8px" data-act="shareRoutine" data-id="${r.id}">Teilen</button><button style="width:100%;margin-top:8px" data-act="dupRoutine" data-id="${r.id}">Duplizieren</button><button class="danger" style="width:100%;margin-top:8px" data-act="delRoutine" data-id="${r.id}">Löschen</button>`)},
   dupRoutine:d=>{const r=S.routines.find(x=>x.id===d.id);S.routines.push({...JSON.parse(JSON.stringify(r)),id:uid(),name:r.name+' (Kopie)'});save();sheets=[];drawSheet();render()},
   delRoutine:d=>ask('Routine löschen?','Löschen',()=>{S.routines=S.routines.filter(r=>r.id!==d.id);save();sheets=[];drawSheet()}),
   rAdd:()=>openPicker(ids=>{ids.forEach(id=>{const t=EX(id).ty;draft.items.push({exId:id,sets:3,rmin:t==='w'?8:10,rmax:t==='w'?12:15,rest:S.settings.rest})})}),
@@ -719,6 +745,7 @@ if(S.custom.some(x=>x.m==='Sonstiges')&&!MUSCLES.includes('Sonstiges'))MUSCLES.p
 
 relink();
 render();
+checkHash();
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')&&!location.hostname.includes('claudeusercontent'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
 </script>
