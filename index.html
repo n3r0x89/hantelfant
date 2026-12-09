@@ -519,7 +519,7 @@ const ALL=()=>BASE.concat(S.custom).sort((a,b)=>a.n.localeCompare(b.n,'de'));
 const sorted=()=>[...S.workouts].sort((a,b)=>b.start-a.start);
 
 /* ---------- Analyse ---------- */
-function lastSession(exId){for(const w of sorted()){const e=w.exercises.find(x=>x.exId===exId);if(e)return{w,e}}return null}
+function lastSession(exId,gym=pendingGym||(S.active&&S.active.gym)){let any=null;for(const w of sorted()){const e=w.exercises.find(x=>x.exId===exId);if(e){if(!gym||w.gym===gym)return{w,e};if(!any)any={w,e}}}return any}
 function incFor(ex){return['Kurzhantel','Kettlebell'].includes(ex.e)?S.settings.incDb:['Maschine','Kabelzug'].includes(ex.e)?S.settings.incMa:S.settings.incBar}
 function suggest(ae){
   const ex=EX(ae.exId);if(ex.ty!=='w')return null;
@@ -699,12 +699,13 @@ function profForm(first){const p=PROF();return `${head(first?'Willkommen bei Han
   ${first?'<p class="sm mute" style="margin-top:0">Ein paar Angaben helfen beim Erstellen deiner Trainingspläne. Alles ist freiwillig und bleibt nur auf deinem Handy.</p>':''}
   <label class="lbl">Name</label><input id="pf_name" value="${esc(p.name||'')}" placeholder="z. B. Tim">
   <div class="grid4" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px"><label>Größe (cm)<input id="pf_height" inputmode="numeric" value="${esc(p.height||'')}"></label><label>Gewicht (kg)<input id="pf_weight" inputmode="decimal" value="${esc(p.weight?fmt(p.weight,1):'')}"></label><label>Alter<input id="pf_age" inputmode="numeric" value="${esc(p.age||'')}"></label></div>
+  ${first&&!GYMS().length?'<label class="lbl">Dein Studio (optional)</label><input id="pf_gym" placeholder="z. B. Clever Fit Schrobenhausen">':''}
   <label class="lbl">Figur für die Muskelkarte</label><select id="pf_sex"><option value="m" ${S.settings.sex!=='w'?'selected':''}>Mann</option><option value="w" ${S.settings.sex==='w'?'selected':''}>Frau</option></select>
   <label class="lbl">Dein Ziel</label><select id="pf_goal">${Object.entries(GOALS).map(([k,v])=>`<option value="${k}" ${p.goal===k?'selected':''}>${v}</option>`).join('')}</select>
   <label class="lbl">Erfahrung</label><select id="pf_level">${Object.entries(LEVELS).map(([k,v])=>`<option value="${k}" ${p.level===k?'selected':''}>${v}</option>`).join('')}</select>
   <div class="row" style="margin-top:16px">${first?'<button class="grow" data-act="profSkip">Überspringen</button>':''}<button class="grow pri" data-act="profSave">${first?'Los geht\'s':'Speichern'}</button></div>`}
 function profSave(){const p=PROF(),g=id=>$('#pf_'+id).value.trim();p.name=g('name');p.height=num(g('height'))||'';p.age=num(g('age'))||'';p.goal=g('goal');p.level=g('level');S.settings.sex=g('sex');
-  const w=num(g('weight'));if(w&&w!==p.weight){p.weight=w;(S.measures=S.measures||[]).push({id:uid(),t:Date.now(),kg:w})}p.done=1;save()}
+  const w=num(g('weight'));if(w&&w!==p.weight){p.weight=w;(S.measures=S.measures||[]).push({id:uid(),t:Date.now(),kg:w})}const gn=$('#pf_gym')&&$('#pf_gym').value.trim();if(gn){const g={id:'g_'+uid(),name:gn};GYMS().push(g);S.settings.gym=g.id}p.done=1;save()}
 
 /* ---------- Plan-Assistent ---------- */
 const POOL={
@@ -867,6 +868,25 @@ function achView(id){const a=achData().find(x=>x[0]===id),A=S.ach||{},ok=!!A[id]
   <p style="text-align:center;margin:0 0 10px">${esc(a[2])}</p>
   ${ok?`<p class="mute sm" style="text-align:center">Freigeschaltet am ${new Date(A[id]).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'})}</p>`
     :a[6]>1?`<div class="card"><div class="row"><span class="grow">Fortschritt</span><b>${f(a[5])} / ${f(a[6])}${a[7]}</b></div><div class="pbar" style="height:8px"><i style="width:${Math.min(100,a[5]/a[6]*100)}%"></i></div>${/bench|squat|dead/.test(id)&&!lastKg()?'<p class="sm mute">Trag dein Körpergewicht ein (Profil oder Check-in), damit das gemessen werden kann.</p>':''}</div>`:'<p class="mute sm" style="text-align:center">Noch nicht geschafft.</p>'}`}
+
+/* ---------- Studios ---------- */
+const GYMS=()=>(S.gyms=S.gyms||[]);
+let pendingGym=null;
+const gymName=id=>{const g=GYMS().find(x=>x.id===id);return g?g.name:''};
+const gymTag=id=>id&&gymName(id)?` <span class="mute sm" style="white-space:nowrap"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-2px"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg> ${esc(gymName(id))}</span>`:'';
+function distM(a,b,c,d){const R=6371e3,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,s=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(s))}
+function getPos(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej();navigator.geolocation.getCurrentPosition(p=>res(p.coords),rej,{enableHighAccuracy:false,timeout:8000,maximumAge:20000})})}
+function autoGym(){const gs=GYMS().filter(g=>g.lat);if(!gs.length||!S.active)return;const wid=S.active.id;
+  getPos().then(c=>{let best=null,bd=1e9;for(const g of gs){const d=distM(c.latitude,c.longitude,g.lat,g.lng);if(d<bd){bd=d;best=g}}
+    const A=S.active;if(!A||A.id!==wid||bd>600||A.gym===best.id)return;
+    const untouched=!A.exercises.some(e=>e.sets.some(s=>s.done));A.gym=best.id;
+    if(untouched){pendingGym=best.id;A.exercises=A.exercises.map(e=>newAE(e.exId,{sets:e.sets.length,rmin:e.rmin,rmax:e.rmax,rest:e.rest}));pendingGym=null}
+    save();if(view==='train'&&!sheets.length)render()}).catch(()=>{})}
+function gymsSheet(){const gs=GYMS(),def=S.settings.gym;return `${head('Meine Studios')}<p class="sm mute" style="margin-top:0">Pro Studio merkt sich die App die Gewichte an den Geräten getrennt. Mit gespeichertem Standort erkennt sie das Studio beim Trainingsstart automatisch.</p>
+  <div class="list">${gs.map(g=>`<div class="it" style="cursor:default"><span class="ico" style="background:${g.id===def?'var(--red)':'var(--card2)'};color:${g.id===def?'#fff':'inherit'}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-2px"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg></span><div class="grow">${esc(g.name)}<small>${g.id===def?'Standard-Studio · ':''}${g.lat?'Standort gespeichert':'kein Standort'} · ${S.workouts.filter(w=>w.gym===g.id).length} Trainings</small></div>
+    ${g.id===def?'':`<button class="ghost sm" data-act="gymDef" data-id="${g.id}">Standard</button>`}<button class="ghost sm" data-act="gymLoc" data-id="${g.id}" aria-label="Standort speichern">📍</button><button class="ghost danger" data-act="gymDel" data-id="${g.id}" aria-label="Löschen">✕</button></div>`).join('')||'<div class="empty">Noch kein Studio angelegt.</div>'}</div>
+  <div class="card" style="margin-top:12px"><b>Studio hinzufügen</b><input id="gymNew" placeholder="z. B. Clever Fit Schrobenhausen" style="margin-top:8px"><label class="row sm" style="margin-top:8px;gap:8px"><input type="checkbox" id="gymHere" style="width:22px;min-height:22px" checked> Ich bin gerade dort – Standort speichern</label>
+  <button class="pri" style="width:100%;margin-top:10px" data-act="gymAdd">Hinzufügen</button></div>`}
 /* ---------- Sheets ---------- */
 let sheets=[];
 function openSheet(fn){sheets.push(fn);drawSheet()}
@@ -890,7 +910,7 @@ VIEWS.train=()=>{
       if(fs.length<=1&&!fs[0])return S.routines.map(rc).join('');
       return fs.map(f=>{const rs=S.routines.filter(r=>(r.folder||'')===f),cl=(S.settings.closed||{})[f];return `<button class="folder" data-act="toggleFolder" data-f="${esc(f)}">${cl?'▸':'▾'} ${esc(f||'Ohne Ordner')} (${rs.length})</button>${cl?'':rs.map(rc).join('')}`}).join('')})()||'<div class="empty">Noch keine Routinen – leg deine erste an.</div>'}`}
   $('#title').textContent='Workout';
-  return `<div class="wk-head"><div class="grow" style="flex:1"><input data-f="wname" value="${esc(A.name)}" aria-label="Name des Trainings"><div class="mute sm">${dday(A.start)}</div></div><div style="text-align:right"><div class="clock" id="wtime">${clock((Date.now()-A.start)/1000)}</div><div class="mute sm" id="wsum">${actSummary()}</div></div></div>
+  return `<div class="wk-head"><div class="grow" style="flex:1"><input data-f="wname" value="${esc(A.name)}" aria-label="Name des Trainings"><div class="mute sm row" style="gap:6px">${dday(A.start)}${GYMS().length?`<select data-f="wgym" aria-label="Studio" style="min-height:30px;width:auto;padding:0 8px;font-size:13px;border-radius:8px"><option value="">Kein Studio</option>${GYMS().map(g=>`<option value="${g.id}" ${A.gym===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select>`:`<button class="ghost sm" style="min-height:30px;padding:0 6px;color:var(--mute)" data-act="openGyms">+ Studio</button>`}</div></div><div style="text-align:right"><div class="clock" id="wtime">${clock((Date.now()-A.start)/1000)}</div><div class="mute sm" id="wsum">${actSummary()}</div></div></div>
   ${A.exercises.map(exCard).join('')||'<div class="empty">Füge deine erste Übung hinzu.</div>'}
   <button style="width:100%;margin-top:4px" data-act="addEx">+ Übung hinzufügen</button>
   <div class="row" style="margin-top:14px"><button class="grow danger" data-act="discard">Verwerfen</button><button class="grow pri" data-act="finish">Training beenden</button></div>`};
@@ -913,7 +933,7 @@ function exCard(ae,i){
   <div class="row" style="margin-top:6px"><button class="grow" data-act="addSet" data-i="${i}">+ Satz</button></div>
   <input class="note" data-f="note" data-i="${i}" value="${esc(ae.note||'')}" placeholder="Notiz (z. B. Sitzhöhe 4, Griff eng)"></div>`}
 
-function wCard(w){const prs=w.prs||[];return `<div class="card" data-act="wDetail" data-id="${w.id}" style="cursor:pointer"><div class="row"><h3 class="grow">${esc(w.name)}</h3><span class="mute sm">${dday(w.start)}</span></div>
+function wCard(w){const prs=w.prs||[];return `<div class="card" data-act="wDetail" data-id="${w.id}" style="cursor:pointer"><div class="row"><h3 class="grow">${esc(w.name)}</h3><span class="mute sm">${dday(w.start)}</span></div>${w.gym&&gymName(w.gym)?`<div>${gymTag(w.gym)}</div>`:''}
   <div class="row sm mute" style="margin:4px 0 8px"><span><img class="ic" src="img/ic/stopwatch.png" alt="" style="width:16px;height:16px"> ${dur(w.end-w.start)}</span><span>· ${vol(wVol(w))}</span><span>· ${wSets(w)} Sätze</span>${prs.length?`<span class="pr">· ${prs.length} PR</span>`:''}</div>
   <div class="sm">${w.exercises.map(e=>`${e.sets.length}× ${esc(EX(e.exId).n)}`).join('<br>')}</div></div>`}
 
@@ -930,7 +950,7 @@ VIEWS.home=()=>{$('#title').textContent='Hantelfant';
   <div style="height:12px"></div>${bodyCard()}
   <div class="sec">Letztes Training</div>${last?lastCard(last):'<div class="card empty">Hier erscheint dein letztes Training.<br><span class="sm">Tipp: Unter Profil kannst du deine Daten aus Hevy übernehmen.</span></div>'}`};
 function lastCard(w){const prs=w.prs||[];
-  return `<div class="card"><div class="row" data-act="wDetail" data-id="${w.id}" style="cursor:pointer"><div class="grow"><h3>${esc(w.name)}</h3><div class="mute sm">${dday(w.start)}</div></div><span class="mute">›</span></div>
+  return `<div class="card"><div class="row" data-act="wDetail" data-id="${w.id}" style="cursor:pointer"><div class="grow"><h3>${esc(w.name)}</h3><div class="mute sm">${dday(w.start)}${gymTag(w.gym)}</div></div><span class="mute">›</span></div>
   <div class="row" style="margin:10px 0 4px"><span class="chip"><img class="ic" src="img/ic/stopwatch.png" alt="" style="width:16px;height:16px"> ${dur(w.end-w.start)}</span><span class="chip">${vol(wVol(w))}</span><span class="chip">${wSets(w)} Sätze</span>${prs.length?`<span class="chip pr"><img class="ic" src="img/ic/trophy.png" alt="" style="width:16px;height:16px"> ${prs.length} PR</span>`:''}</div>
   <div class="list">${w.exercises.map(e=>{const ex=EX(e.exId),ws=e.sets.filter(s=>s.t!=='W');let best=ws[0];for(const s of ws)if(ex.ty==='w'?e1(s.kg,s.reps)>e1(best.kg,best.reps):(s.reps||s.sec||s.km)>(best.reps||best.sec||best.km))best=s;
     return `<div class="it" data-act="exInfo" data-id="${ex.id}">${thumb(ex)}<div class="grow">${esc(ex.n)}<small>${e.sets.length} Sätze${best?` · Bester: ${pvTxt(best,ex.ty).replace('×',' kg × ')}`:''}</small></div></div>`}).join('')}</div>
@@ -967,6 +987,7 @@ VIEWS.settings=()=>{$('#title').textContent='Profil';const st=S.settings;
   ${weekBars()}<div class="seg">${[['dur','Dauer'],['vol','Volumen'],['reps','Wiederholungen']].map(([k,l])=>`<button class="${wkMetric===k?'on':''}" data-act="wkMetric" data-k="${k}">${l}</button>`).join('')}</div></div>
   <div class="tiles"><button class="tile wide" data-act="openAch"><span style="display:flex;align-items:center;gap:10px"><img class="ic" src="img/ic/trophy.png" alt="" style="width:34px;height:34px">Erfolge</span><b>${Object.keys(S.ach||{}).length} / ${achData().length}</b></button><button class="tile" data-act="openStats"><img class="ic" src="img/ic/stats.png" alt="" style="width:30px;height:30px">Statistiken</button><button class="tile" data-act="openProgress"><img class="ic" src="img/ic/beforeafter.png" alt="" style="width:30px;height:30px">Fortschritt</button><button class="tile" data-act="openMeas"><img class="ic" src="img/ic/tape.png" alt="" style="width:30px;height:30px">Messungen</button><button class="tile" data-act="openCal"><img class="ic" src="img/ic/calendar.png" alt="" style="width:30px;height:30px">Kalender</button></div>
   <div class="sec">Einstellungen</div><div class="card">
+  <label class="lbl">Studio</label><button style="width:100%;justify-content:space-between;display:flex;align-items:center" data-act="openGyms"><span>${S.settings.gym&&gymName(S.settings.gym)?esc(gymName(S.settings.gym)):'Studios verwalten'}</span><span class="mute">${GYMS().length} ›</span></button>
   <label class="lbl">Figur für die Muskelkarte</label><select data-f="sex"><option value="m" ${st.sex!=='w'?'selected':''}>Mann</option><option value="w" ${st.sex==='w'?'selected':''}>Frau</option></select>
   <label class="lbl">Tag für den wöchentlichen Check-in</label><select data-f="ciDay">${['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'].map((d,i)=>`<option value="${i+1}" ${+(st.ciDay||1)===i+1?'selected':''}>${d}</option>`).join('')}</select>
   <label class="lbl">Standard-Pause (Sekunden)</label><input data-f="setting" data-k="rest" inputmode="numeric" value="${st.rest}">
@@ -1000,8 +1021,9 @@ const newAE=(exId,o={})=>{const ex=EX(exId),n=o.sets||3,L=lastSession(exId),prev
 function startW(name,items,rid){
   if(S.active){ask('Es läuft schon ein Training. Verwerfen und neu starten?','Neu starten',()=>{S.active=null;startW(name,items,rid)});return}
   const h=new Date().getHours();
-  S.active={id:uid(),name:name||(h<11?'Morgentraining':h<17?'Mittagstraining':'Abendtraining'),start:Date.now(),routineId:rid||null,exercises:items.map(i=>newAE(i.exId,i))};
-  save();view='train';render()}
+  pendingGym=S.settings.gym&&gymName(S.settings.gym)?S.settings.gym:null;
+  S.active={id:uid(),name:name||(h<11?'Morgentraining':h<17?'Mittagstraining':'Abendtraining'),start:Date.now(),routineId:rid||null,gym:pendingGym,exercises:items.map(i=>newAE(i.exId,i))};
+  pendingGym=null;save();view='train';render();autoGym()}
 let pick=null;
 function openPicker(cb,title='Übungen wählen'){pick={sel:[],q:'',e:'',m:'',cb};openSheet(()=>`${head(title)}
   <input data-f="pq" value="${esc(pick.q)}" placeholder="Suchen …"><div class="filters"><select data-f="pe"><option value="">Alle Geräte</option>${EQUIP.map(e=>`<option ${e===pick.e?'selected':''}>${e}</option>`).join('')}</select><select data-f="pm"><option value="">Alle Muskeln</option>${MUSCLES.map(e=>`<option ${e===pick.m?'selected':''}>${e}</option>`).join('')}</select></div>
@@ -1035,14 +1057,14 @@ function chart(p){if(p.length<2)return '<div class="empty">Ab zwei Trainings ers
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlaufskurve"><line x1="${P}" x2="${W-10}" y1="${H-20}" y2="${H-20}" stroke="var(--line)"/><text x="0" y="${Y(mx)+4}" font-size="11" fill="var(--mute)">${fmt(mx,0)}</text><text x="0" y="${Y(mn)+4}" font-size="11" fill="var(--mute)">${fmt(mn,0)}</text>
   <path d="${d}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round"/>${p.map(x=>`<circle cx="${X(x.t)}" cy="${Y(x.v)}" r="3" fill="var(--red)"/>`).join('')}
   <text x="${P}" y="${H-4}" font-size="11" fill="var(--mute)">${new Date(t0).toLocaleDateString('de-DE')}</text><text x="${W-10}" y="${H-4}" font-size="11" fill="var(--mute)" text-anchor="end">${new Date(p.at(-1).t).toLocaleDateString('de-DE')}</text></svg>`}
-function wDetail(w){return `${head(w.name)}<div class="mute sm" style="margin:-6px 0 12px">${dday(w.start)} · ${dur(w.end-w.start)} · ${vol(wVol(w))}</div>
+function wDetail(w){return `${head(w.name)}<div class="mute sm" style="margin:-6px 0 12px">${dday(w.start)} · ${dur(w.end-w.start)} · ${vol(wVol(w))}${gymTag(w.gym)}</div>
   ${(w.prs||[]).length?`<div class="card"><b class="pr"><img class="ic" src="img/ic/trophy.png" alt="" style="width:20px;height:20px"> Persönliche Rekorde</b><div class="sm">${w.prs.map(esc).join('<br>')}</div></div>`:''}
   ${w.exercises.map(e=>{const ex=EX(e.exId);let n=0;return `<div class="card"><h3 data-act="exInfo" data-id="${ex.id}" style="cursor:pointer">${esc(ex.n)}</h3>${e.note?`<div class="sm mute">${esc(e.note)}</div>`:''}<div class="sm" style="margin-top:6px">${e.sets.map(s=>`<span class="chip" style="margin:2px">${s.t==='N'?++n:s.t} · ${pvTxt(s,ex.ty)}</span>`).join('')}</div></div>`}).join('')}
   <div class="row"><button class="grow" data-act="repeatW" data-id="${w.id}">Wiederholen</button><button class="grow" data-act="w2routine" data-id="${w.id}">Als Routine speichern</button></div>
   <button class="danger" style="width:100%;margin-top:8px" data-act="delW" data-id="${w.id}">Training löschen</button>`}
 function finishNow(){
   const A=S.active,exs=A.exercises.map(e=>({exId:e.exId,note:e.note,sets:e.sets.filter(s=>s.done).map(s=>({t:s.t,kg:num(s.kg),reps:num(s.reps),sec:num(s.sec),min:num(s.min),km:num(s.km)})).filter(s=>s.kg||s.reps||s.sec||s.min||s.km)})).filter(e=>e.sets.length);
-  const w={id:A.id,name:A.name,start:A.start,end:Date.now(),routineId:A.routineId,exercises:exs,prs:[]};
+  const w={id:A.id,name:A.name,start:A.start,end:Date.now(),routineId:A.routineId,gym:A.gym||null,exercises:exs,prs:[]};
   for(const e of exs){const ex=EX(e.exId);if(!lastSession(e.exId))continue;const old=exStats(e.exId),nw=exStats(e.exId,[w]);
     if(ex.ty==='w'){if(nw.kg>old.kg)w.prs.push(`${ex.n}: ${fmt(nw.kg)} kg Max.`);if(nw.e1>old.e1+.01)w.prs.push(`${ex.n}: 1RM ≈ ${fmt(nw.e1,1)} kg`)}
     else if(ex.ty==='r'&&nw.reps>old.reps)w.prs.push(`${ex.n}: ${nw.reps} Wdh.`)}
@@ -1137,6 +1159,13 @@ const ACT={
     save();sheets=[];drawSheet();view='train';render();info(gen.plan.length+' Routinen gespeichert. Leg los!');achToast(achCheck())},
   openAch:()=>openSheet(achSheet),
   achView:d=>openSheet(()=>achView(d.id)),
+  openGyms:()=>openSheet(gymsSheet),
+  gymAdd:async(d,el)=>{const n=$('#gymNew').value.trim();if(!n){$('#gymNew').style.borderColor='var(--red)';return}const g={id:'g_'+uid(),name:n};
+    if($('#gymHere').checked){el.textContent='Standort wird ermittelt …';try{const c=await getPos();g.lat=c.latitude;g.lng=c.longitude}catch(e){info('Standort nicht verfügbar – Studio ohne Standort gespeichert.')}}
+    GYMS().push(g);if(!S.settings.gym)S.settings.gym=g.id;if(S.active&&!S.active.gym)S.active.gym=g.id;save();if(sheets.at(-1)===gymsSheet)drawSheet();else{sheets=[];drawSheet();render()}},
+  gymDef:d=>{S.settings.gym=d.id;save();drawSheet()},
+  gymLoc:async d=>{try{const c=await getPos(),g=GYMS().find(x=>x.id===d.id);g.lat=c.latitude;g.lng=c.longitude;save();drawSheet();info('Standort für „'+g.name+'“ gespeichert.')}catch(e){info('Standort nicht verfügbar. Bitte Standortzugriff im Browser erlauben.')}},
+  gymDel:d=>ask('Studio löschen? Deine Trainings bleiben erhalten.','Löschen',()=>{S.gyms=GYMS().filter(g=>g.id!==d.id);if(S.settings.gym===d.id)S.settings.gym=S.gyms[0]?.id||null;save();drawSheet()}),
   routineMenu:d=>{const r=S.routines.find(x=>x.id===d.id);openSheet(()=>`${head(r.name)}<button style="width:100%" data-act="editRoutine" data-id="${r.id}">Bearbeiten</button><button style="width:100%;margin-top:8px" data-act="shareRoutine" data-id="${r.id}">Teilen</button><button style="width:100%;margin-top:8px" data-act="dupRoutine" data-id="${r.id}">Duplizieren</button><button class="danger" style="width:100%;margin-top:8px" data-act="delRoutine" data-id="${r.id}">Löschen</button>`)},
   dupRoutine:d=>{const r=S.routines.find(x=>x.id===d.id);S.routines.push({...JSON.parse(JSON.stringify(r)),id:uid(),name:r.name+' (Kopie)'});save();sheets=[];drawSheet();render()},
   delRoutine:d=>ask('Routine löschen?','Löschen',()=>{S.routines=S.routines.filter(r=>r.id!==d.id);save();sheets=[];drawSheet()}),
@@ -1176,6 +1205,7 @@ document.addEventListener('input',e=>{const el=e.target,d=el.dataset,v=el.value;
     case'setting':S.settings[d.k]=num(v)||DEF[d.k];save();break}});
 document.addEventListener('change',e=>{const el=e.target,d=el.dataset,v=el.value;
   if(d.f==='sex'){S.settings.sex=v;save();return}
+  if(d.f==='wgym'){S.active.gym=v||null;const untouched=!S.active.exercises.some(e=>e.sets.some(s=>s.done));if(untouched){S.active.exercises=S.active.exercises.map(e=>newAE(e.exId,{sets:e.sets.length,rmin:e.rmin,rmax:e.rmax,rest:e.rest}))}save();render();return}
   if(d.f==='ciDay'){S.settings.ciDay=+v;save();return}
   if(d.f==='cmpA'){cmpA=v;drawSheet();return}
   if(d.f==='cmpB'){cmpB=v;drawSheet();return}
