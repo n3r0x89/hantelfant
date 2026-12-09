@@ -887,6 +887,89 @@ function gymsSheet(){const gs=GYMS(),def=S.settings.gym;return `${head('Meine St
     ${g.id===def?'':`<button class="ghost sm" data-act="gymDef" data-id="${g.id}">Standard</button>`}<button class="ghost sm" data-act="gymLoc" data-id="${g.id}" aria-label="Standort speichern">📍</button><button class="ghost danger" data-act="gymDel" data-id="${g.id}" aria-label="Löschen">✕</button></div>`).join('')||'<div class="empty">Noch kein Studio angelegt.</div>'}</div>
   <div class="card" style="margin-top:12px"><b>Studio hinzufügen</b><input id="gymNew" placeholder="z. B. Clever Fit Schrobenhausen" style="margin-top:8px"><label class="row sm" style="margin-top:8px;gap:8px"><input type="checkbox" id="gymHere" style="width:22px;min-height:22px" checked> Ich bin gerade dort – Standort speichern</label>
   <button class="pri" style="width:100%;margin-top:10px" data-act="gymAdd">Hinzufügen</button></div>`}
+
+/* ---------- Funktions-Schalter ---------- */
+const FEATS=[['wake','Bildschirm im Workout anlassen']];
+const on=k=>!(S.settings.f&&S.settings.f[k]===false);
+
+/* ---------- Wochenplan ---------- */
+const WD=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+const WPL=()=>(S.wplan=S.wplan||{days:{},start:weekStart()});
+const todayWd=()=>(new Date().getDay()+6)%7+1;
+const planRid=wd=>{const id=WPL().days[wd];return S.routines.some(r=>r.id===id)?id:null};
+function isDeload(){const ev=+S.settings.deload||0;if(!ev)return false;const k=Math.floor((weekStart()-mondayOf(WPL().start))/(7*DAY));return (k+1)%ev===0}
+function planCard(){if(!on('plan'))return '';const P=WPL(),any=Object.values(P.days).some(Boolean);if(!any||S.active)return '';
+  const wd=todayWd(),rid=planRid(wd),r=S.routines.find(x=>x.id===rid),dl=isDeload();
+  const t0=new Date(new Date().toDateString()).getTime(),done=rid&&S.workouts.some(w=>w.start>=t0&&w.routineId===rid);
+  if(r)return `<div class="card row" style="margin-bottom:12px;border:1px solid var(--line)"><img class="ic" src="img/ic/calendar.png" alt="" style="width:42px;height:42px"><div class="grow"><div class="sm mute">Heute dran${dl?' · <b style="color:var(--yel)">Deload-Woche</b>':''}</div><b style="font-size:18px">${esc(r.name)}</b>${dl?'<div class="sm mute">Halbe Sätze, ca. 60 % Gewicht – Erholung!</div>':''}</div>${done?'<span class="chip" style="background:var(--grn);color:#fff">✓ Erledigt</span>':`<button class="pri" data-act="startRoutine" data-id="${r.id}">Start</button>`}</div>`;
+  let nx='';for(let k=1;k<=7;k++){const d=(wd-1+k)%7+1,id=planRid(d);if(id){nx=`${WD[d-1]}: ${esc(S.routines.find(x=>x.id===id).name)}`;break}}
+  return `<div class="card row" style="margin-bottom:12px"><img class="ic" src="img/ic/moon.png" alt="" style="width:42px;height:42px"><div class="grow"><b>Heute Ruhetag</b>${nx?`<div class="sm mute">Als Nächstes – ${nx}</div>`:''}</div><button class="ghost" data-act="openWplan" aria-label="Wochenplan">›</button></div>`}
+function wplanSheet(){const P=WPL();return `${head('Wochenplan')}<p class="sm mute" style="margin-top:0">Leg fest, an welchem Tag welche Routine dran ist. Die Startseite zeigt dir dann „Heute dran“.</p>
+  ${WD.map((d,i)=>`<div class="row" style="margin:6px 0"><b style="width:6.5em">${d}</b><select class="grow" data-f="wpday" data-d="${i+1}"><option value="">Ruhetag</option>${S.routines.map(r=>`<option value="${r.id}" ${P.days[i+1]===r.id?'selected':''}>${esc(r.name)}${r.folder?' · '+esc(r.folder):''}</option>`).join('')}</select></div>`).join('')}
+  <label class="lbl">Deload-Woche (Erholung)</label><select data-f="deload"><option value="0">Aus</option>${[4,6,8].map(n=>`<option value="${n}" ${+S.settings.deload===n?'selected':''}>Jede ${n}. Woche</option>`).join('')}</select>
+  <p class="sm mute">In der Deload-Woche halbiert die App die Sätze und schlägt rund 60 % deines Gewichts vor. ${isDeload()?'<b>Diese Woche ist Deload.</b>':''}</p>`}
+
+/* ---------- Supersätze ---------- */
+function ssInfo(A){const g={},order=[];A.exercises.forEach((e,i)=>{if(e.ss){if(!g[e.ss]){g[e.ss]=[];order.push(e.ss)}g[e.ss].push(i)}});for(const k in g)if(g[k].length<2)delete g[k];return{g,letter:id=>String.fromCharCode(65+order.filter(k=>g[k]).indexOf(id))}}
+
+/* ---------- Scheibenrechner & Aufwärmsätze ---------- */
+const PLATES=[[25,'#e2312b',1],[20,'#2c6be0',.95],[15,'#f0b400',.85],[10,'#16a05d',.75],[5,'#e8e8e8',.6],[2.5,'#222',.5],[1.25,'#9aa0a8',.42]];
+let plate={kg:60,bar:20};
+function platesFor(kg,bar){let side=(kg-bar)/2;const out=[];if(side<0)return{out,rest:kg-bar};for(const[p]of PLATES){while(side>=p-1e-9){out.push(p);side-=p}}return{out,rest:Math.round(side*2*100)/100}}
+function plateRes(){const{out,rest}=platesFor(plate.kg,plate.bar);
+  const bars=out.map(p=>{const[,c,h]=PLATES.find(x=>x[0]===p);return `<div title="${fmt(p)} kg" style="width:${p>=10?18:12}px;height:${h*120}px;background:${c};border-radius:4px;border:1px solid #0004"></div>`}).join('');
+  return `<div class="card" style="margin-top:12px"><div class="sm mute">Pro Seite</div><div style="display:flex;align-items:center;gap:3px;height:140px;margin:8px 0"><div style="width:46px;height:12px;background:#9aa0a8;border-radius:3px"></div>${bars||'<span class="mute sm" style="margin-left:8px">keine Scheiben nötig</span>'}<div style="width:30px;height:12px;background:#9aa0a8;border-radius:0 3px 3px 0"></div></div>
+  <b style="font-size:20px">${out.length?out.map(p=>fmt(p)).join(' + ')+' kg':'–'}</b>${rest>0?`<div class="sm" style="color:var(--yel)">${fmt(rest)} kg lassen sich nicht laden</div>`:''}${rest<0?'<div class="sm" style="color:var(--yel)">Leichter als die Stange</div>':''}</div>`}
+function plateSheet(){return `${head('Scheibenrechner')}<div class="grid4" style="grid-template-columns:1fr 1fr"><label>Zielgewicht (kg)<input data-f="plkg" inputmode="decimal" value="${fmt(plate.kg)}"></label><label>Stange<select data-f="plbar">${[[20,'Langhantel 20 kg'],[15,'Damen-Stange 15 kg'],[10,'SZ / Kurz 10 kg'],[0,'Ohne (Plate-Loaded)']].map(([v,l])=>`<option value="${v}" ${plate.bar===v?'selected':''}>${l}</option>`).join('')}</select></label></div><div id="plRes">${plateRes()}</div>`}
+function warmups(ae){const ex=EX(ae.exId),w=ae.sets.find(s=>s.t!=='W'&&num(s.kg)),top=w?num(w.kg):(suggest(ae)||{}).kg;if(!top)return 0;
+  const bar=['Langhantel','Multipresse','Trap Bar'].includes(ex.e)?20:0,r=x=>Math.max(bar,Math.round(x/2.5)*2.5);
+  const st=[[.4,8],[.6,5],[.8,3]].map(([p,n])=>[r(top*p),n]).filter(([k],i,a)=>k<top&&(!i||k!==a[i-1][0]));if(bar&&top>bar+10)st.unshift([bar,10]);
+  ae.sets=ae.sets.filter(s=>!(s.t==='W'&&!s.done));ae.sets.unshift(...st.map(([k,n])=>({t:'W',kg:fmt(k),reps:String(n),sec:'',min:'',km:'',done:false})));return st.length}
+
+/* ---------- Bildschirm anlassen ---------- */
+let wl=null;
+async function wakeSync(){try{if(on('wake')&&S.active&&!document.hidden){if(!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}else if(wl){await wl.release();wl=null}}catch(e){}}
+document.addEventListener('visibilitychange',wakeSync);
+
+/* ---------- Backup ---------- */
+function backupDue(){if(!on('backup')||!S.workouts.length)return false;const last=S.settings.lastBackup||Math.min(...S.workouts.map(w=>w.start));return Date.now()-last>30*DAY}
+const blobToData=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+async function doBackup(withPhotos){const data={...S,active:null,settings:{...S.settings}};delete data.settings.aiKey;
+  if(withPhotos){data.photos={};for(const c of CI())if(c.photo){try{const b=await idb.get(c.id);if(b)data.photos[c.id]=await blobToData(b)}catch(e){}}}
+  const txt=JSON.stringify(data),name='hantelfant-backup-'+new Date().toLocaleDateString('sv')+(withPhotos?'-mit-fotos':'')+'.json',file=new File([txt],name,{type:'application/json'});
+  S.settings.lastBackup=Date.now();save();
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Hantelfant-Backup'});render();return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();info('Backup gespeichert: '+name)}catch(e){}
+  render()}
+function backupSheet(){const n=CI().filter(c=>c.photo).length;return `${head('Backup')}<p class="sm mute" style="margin-top:0">Speichert alle Trainings, Routinen, Übungen und Einstellungen als Datei. Auf dem Handy öffnet sich das Teilen-Menü – dort z. B. „In Dateien sichern“ oder in die Cloud.</p>
+  <button class="pri" style="width:100%" data-act="doBackup" data-p="0">Backup ohne Fotos</button>${n?`<button style="width:100%;margin-top:8px" data-act="doBackup" data-p="1">Backup mit ${n} Fortschrittsfotos (größer)</button>`:''}
+  ${S.settings.lastBackup?`<p class="sm mute">Letztes Backup: ${new Date(S.settings.lastBackup).toLocaleDateString('de-DE')}</p>`:''}`}
+
+/* ---------- Wochenrückblick als Bild ---------- */
+const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
+async function recapCanvas(){const ws0=S.workouts.filter(w=>w.start>=weekStart());const last=!ws0.length;const a=last?weekStart()-7*DAY:weekStart(),b=a+7*DAY,ws=S.workouts.filter(w=>w.start>=a&&w.start<b);
+  const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const F=(s,w=700)=>`${w} ${s}px "Barlow Condensed", Barlow, system-ui, sans-serif`;
+  x.fillStyle='#0d0f12';x.fillRect(0,0,W,H);x.fillStyle='#e2312b';x.fillRect(0,0,W,210);
+  try{const fant=await loadImg('img/hantelfant-btn.png');x.drawImage(fant,50,25,150,158)}catch(e){}
+  x.fillStyle='#fff';x.font=F(68);x.fillText('Meine Trainingswoche',230,108);x.font=F(40,600);
+  const d1=new Date(a),d2=new Date(b-DAY);x.fillText(`${d1.toLocaleDateString('de-DE',{day:'numeric',month:'long'})} – ${d2.toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'})}`,232,165);
+  const st=[[ws.length,'Trainings'],[dur(ws.reduce((s,w)=>s+w.end-w.start,0)),'Trainingszeit'],[vol(ws.reduce((s,w)=>s+wVol(w),0)),'Volumen'],[ws.reduce((s,w)=>s+wSets(w),0),'Sätze']];
+  st.forEach(([v,l],i)=>{const bx=40+i*252;x.fillStyle='#171a1f';x.beginPath();x.roundRect(bx,240,232,150,22);x.fill();x.fillStyle='#fff';x.font=F(v.toString().length>6?50:64);x.fillText(String(v),bx+22,320);x.fillStyle='#9a9ea6';x.font=F(28,600);x.fillText(l,bx+22,365)});
+  x.fillStyle='#171a1f';x.beginPath();x.roundRect(40,420,1000,620,26);x.fill();x.fillStyle='#fff';x.font=F(40);x.fillText('Trainierte Muskeln',75,480);
+  const ms=muscleSets(ws),g=S.settings.sex==='w'?'w':'m';
+  for(const[k,side]of[[0,'front'],[1,'back']]){const bd=BODY[g][side],h=520,w=h*bd.w/bd.h,X=k?560+(440-w)/2:80+(440-w)/2,Y=505;
+    try{x.drawImage(await loadImg(`img/body/${g}-${side}-base.png`),X,Y,w,h);for(const[n,f]of bd.g){const l=lvOf(ms[n]||0);if(l){x.globalAlpha=OP[l];x.drawImage(await loadImg(`img/body/${g}-${side}-${f}.png`),X,Y,w,h);x.globalAlpha=1}}}catch(e){}}
+  const cnt={};for(const w of ws)for(const e of w.exercises)cnt[e.exId]=(cnt[e.exId]||0)+e.sets.length;const top=Object.entries(cnt).sort((p,q)=>q[1]-p[1]).slice(0,3),prs=ws.reduce((s,w)=>s+(w.prs||[]).length,0);
+  x.fillStyle='#fff';x.font=F(40);x.fillText('Top-Übungen',60,1105);x.font=F(34,600);
+  top.forEach(([id,n],i)=>{x.fillStyle='#e2312b';x.fillText(`${i+1}.`,60,1160+i*50);x.fillStyle='#f1f1ee';x.fillText(`${EX(id).n} · ${n} Sätze`,105,1160+i*50)});
+  if(prs){try{x.drawImage(await loadImg('img/ic/trophy.png'),800,1085,90,90)}catch(e){}x.fillStyle='#f0b400';x.font=F(60);x.fillText(String(prs),900,1150);x.font=F(28,600);x.fillText(prs===1?'Rekord':'Rekorde',900,1185)}
+  x.fillStyle='#9a9ea6';x.font=F(30,600);x.textAlign='right';x.fillText('Hantelfant 🐘',W-40,H-30);x.textAlign='left';
+  return{c,last}}
+let recapBlob=null,recapUrl=null;
+async function openRecap(){openSheet(()=>`${head('Wochenrückblick')}<div class="empty">Bild wird erstellt …</div>`);
+  try{await document.fonts?.ready}catch(e){}const{c,last}=await recapCanvas();recapBlob=await new Promise(r=>c.toBlob(r,'image/png'));if(recapUrl)URL.revokeObjectURL(recapUrl);recapUrl=URL.createObjectURL(recapBlob);
+  sheets.pop();openSheet(()=>`${head(last?'Rückblick letzte Woche':'Wochenrückblick')}<img src="${recapUrl}" alt="Wochenrückblick" style="width:100%;border-radius:12px;display:block"><button class="pri" style="width:100%;margin-top:12px" data-act="shareRecap">Teilen</button><button style="width:100%;margin-top:8px" data-act="saveRecap">Bild speichern</button>`)}
 /* ---------- Sheets ---------- */
 let sheets=[];
 function openSheet(fn){sheets.push(fn);drawSheet()}
@@ -905,6 +988,7 @@ VIEWS.train=()=>{
     $('#title').textContent='Training';
     return `<button class="pri" style="width:100%;min-height:56px;font-size:18px" data-act="startEmpty">+ Leeres Training starten</button>
     <button style="width:100%;margin-top:8px;min-height:50px" data-act="openGen"><img class="ic" src="img/ic/fant-plan.png" alt="" style="width:30px;height:30px"> Trainingsplan erstellen lassen</button>
+    <button style="width:100%;margin-top:8px" data-act="openWplan"><img class="ic" src="img/ic/calendar.png" alt="" style="width:24px;height:24px"> Wochenplan${Object.values(WPL().days).some(Boolean)?' bearbeiten':' einrichten'}</button>
     <div class="row" style="margin:22px 0 10px"><div class="sec grow" style="margin:0">Meine Routinen</div><button data-act="importRoutine">Importieren</button><button data-act="newRoutine">+ Neu</button></div>
     ${(()=>{const rc=r=>`<div class="card"><div class="row"><div class="grow" data-act="editRoutine" data-id="${r.id}" style="cursor:pointer"><h3>${esc(r.name)}</h3><div class="mute sm">${r.items.length} Übungen · ${r.items.map(i=>esc(EX(i.exId).n)).join(', ')}</div></div><button class="ghost" data-act="routineMenu" data-id="${r.id}" aria-label="Optionen">⋯</button><button class="pri" data-act="startRoutine" data-id="${r.id}">Start</button></div></div>`;const fs=[...new Set(S.routines.map(r=>r.folder||''))].sort((a,b)=>!a?1:!b?-1:a.localeCompare(b,'de'));
       if(fs.length<=1&&!fs[0])return S.routines.map(rc).join('');
@@ -926,7 +1010,8 @@ function exCard(ae,i){
     return `<tr class="${s.done?'done':''}"><td><button class="badge ${s.t}" data-act="cycleType" data-i="${i}" data-j="${j}" aria-label="Satztyp ändern">${lab}</button></td><td class="pv">${pvTxt(prev[j],ex.ty)}</td>
     ${keys.map(k=>`<td><input data-f="set" data-k="${k}" data-i="${i}" data-j="${j}" inputmode="decimal" value="${esc(s[k])}" placeholder="${esc(p[k]??'')}"></td>`).join('')}
     <td><button class="ck" data-act="check" data-i="${i}" data-j="${j}" aria-label="Satz abhaken">✓</button></td></tr>`}).join('');
-  return `<div class="card ex"><div class="row"><span data-act="exInfo" data-id="${ex.id}">${thumb(ex)}</span><h3 class="grow" data-act="exInfo" data-id="${ex.id}">${esc(ex.n)}<small>${esc(ex.m)} · ${esc(ex.e)}${ex.ty==='w'||ex.ty==='r'?` · Ziel ${ae.rmin}–${ae.rmax} Wdh.`:''} · Pause ${ae.rest}s</small></h3>
+  const SI=ssInfo(S.active),sg=ae.ss&&SI.g[ae.ss];
+  return `<div class="card ex" ${sg?`style="border-left:4px solid var(--blue);${sg[0]!==i?'margin-top:-8px;border-top-left-radius:0;border-top-right-radius:0;':''}${sg.at(-1)!==i?'margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0;':''}"`:''}>${sg&&sg[0]===i?`<div class="chip" style="background:var(--blue);color:#fff;margin-bottom:8px;white-space:normal">Supersatz ${SI.letter(ae.ss)} · abwechselnd, Pause erst nach der letzten Übung</div>`:''}<div class="row"><span data-act="exInfo" data-id="${ex.id}">${thumb(ex)}</span><h3 class="grow" data-act="exInfo" data-id="${ex.id}">${esc(ex.n)}<small>${esc(ex.m)} · ${esc(ex.e)}${ex.ty==='w'||ex.ty==='r'?` · Ziel ${ae.rmin}–${ae.rmax} Wdh.`:''} · Pause ${ae.rest}s</small></h3>
   <button class="ghost" data-act="exMenu" data-i="${i}" aria-label="Optionen">⋯</button></div>
   ${sug?`<div class="sug ${sug.up?'up':''}"><div><b>${fmt(sug.kg)} kg × ${sug.reps}</b><div class="sm mute">${esc(sug.why)}</div></div><button data-act="applySug" data-i="${i}">Übernehmen</button></div>`:''}
   <table class="sets"><thead><tr><th>Satz</th><th>Vorher</th>${cols.map(c=>`<th>${c}</th>`).join('')}<th>✓</th></tr></thead><tbody>${rows}</tbody></table>
@@ -945,9 +1030,12 @@ VIEWS.home=()=>{$('#title').textContent='Hantelfant';
   return `<div class="mute sm" style="margin:-4px 0 12px">${PROF().name?'Hallo '+esc(PROF().name)+' · ':''}${new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</div>
   ${A?`<div class="card live" data-act="go" data-v="train"><div class="grow"><b>Workout läuft</b><div class="sm">${esc(A.name)} · ${actSummary()}</div></div><span class="clock" id="wtime">${clock((Date.now()-A.start)/1000)}</span></div>`
      :`<button class="pri" style="width:100%;min-height:56px;font-size:18px;margin-bottom:12px" data-act="go" data-v="train">Training starten</button>`}
+  ${planCard()}
+  ${backupDue()?`<div class="card due" data-act="openBackup" style="cursor:pointer"><img class="ic" src="img/ic/calendar.png" alt="" style="width:40px;height:40px"><div class="grow"><b>Zeit für ein Backup</b><div class="sm mute">Deine Daten liegen nur auf diesem Handy – sichere sie einmal im Monat.</div></div><span class="mute">›</span></div>`:''}
   ${ciDue()?`<div class="card due" data-act="openCi" style="cursor:pointer"><img class="ic" src="img/ic/camera.png" alt="" style="width:40px;height:40px"><div class="grow"><b>Wöchentlicher Check-in</b><div class="sm mute">Foto und Gewicht für diese Woche fehlen noch</div></div><span class="mute">›</span></div>`:''}
   <div class="stats"><div class="stat"><b>${ws.length}</b><span>Trainings diese Woche</span></div><div class="stat"><b>${sets}</b><span>Sätze</span></div><div class="stat"><b>${vol(v)}</b><span>Volumen</span></div></div>
   <div style="height:12px"></div>${bodyCard()}
+  ${S.workouts.length?`<button style="width:100%;margin-top:-2px" data-act="openRecap"><img class="ic" src="img/ic/stats.png" alt="" style="width:22px;height:22px"> Wochenrückblick als Bild teilen</button>`:''}
   <div class="sec">Letztes Training</div>${last?lastCard(last):'<div class="card empty">Hier erscheint dein letztes Training.<br><span class="sm">Tipp: Unter Profil kannst du deine Daten aus Hevy übernehmen.</span></div>'}`};
 function lastCard(w){const prs=w.prs||[];
   return `<div class="card"><div class="row" data-act="wDetail" data-id="${w.id}" style="cursor:pointer"><div class="grow"><h3>${esc(w.name)}</h3><div class="mute sm">${dday(w.start)}${gymTag(w.gym)}</div></div><span class="mute">›</span></div>
@@ -990,18 +1078,19 @@ VIEWS.settings=()=>{$('#title').textContent='Profil';const st=S.settings;
   <label class="lbl">Studio</label><button style="width:100%;justify-content:space-between;display:flex;align-items:center" data-act="openGyms"><span>${S.settings.gym&&gymName(S.settings.gym)?esc(gymName(S.settings.gym)):'Studios verwalten'}</span><span class="mute">${GYMS().length} ›</span></button>
   <label class="lbl">Figur für die Muskelkarte</label><select data-f="sex"><option value="m" ${st.sex!=='w'?'selected':''}>Mann</option><option value="w" ${st.sex==='w'?'selected':''}>Frau</option></select>
   <label class="lbl">Tag für den wöchentlichen Check-in</label><select data-f="ciDay">${['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'].map((d,i)=>`<option value="${i+1}" ${+(st.ciDay||1)===i+1?'selected':''}>${d}</option>`).join('')}</select>
+  <label class="row" style="gap:10px;margin:12px 0 4px"><input type="checkbox" data-f="feat" data-k="wake" ${on('wake')?'checked':''} style="width:24px;min-height:24px"> Bildschirm im Workout anlassen</label>
   <label class="lbl">Standard-Pause (Sekunden)</label><input data-f="setting" data-k="rest" inputmode="numeric" value="${st.rest}">
   <label class="lbl">Steigerung Langhantel / Plate-Loaded / Multipresse (kg)</label><input data-f="setting" data-k="incBar" inputmode="decimal" value="${fmt(st.incBar)}">
   <label class="lbl">Steigerung Kurzhantel / Kettlebell (kg)</label><input data-f="setting" data-k="incDb" inputmode="decimal" value="${fmt(st.incDb)}">
   <label class="lbl">Steigerung Maschine / Kabelzug (kg)</label><input data-f="setting" data-k="incMa" inputmode="decimal" value="${fmt(st.incMa)}"></div>
   <div class="sec">Daten</div><div class="card">
   <p class="sm mute" style="margin-top:0">Alles wird nur auf diesem Gerät gespeichert. Mach ab und zu ein Backup.</p>
-  <div class="row"><button class="grow" data-act="exportData">Backup exportieren</button><label class="grow" style="display:block"><input type="file" accept=".json,.csv,text/csv,application/json" data-f="importFile" hidden><span style="display:flex;align-items:center;justify-content:center;min-height:44px;background:var(--card2);border-radius:10px;font-weight:600;cursor:pointer">Backup / Hevy-CSV laden</span></label></div>
+  <div class="row"><button class="grow" data-act="openBackup">Backup erstellen</button><label class="grow" style="display:block"><input type="file" accept=".json,.csv,text/csv,application/json" data-f="importFile" hidden><span style="display:flex;align-items:center;justify-content:center;min-height:44px;background:var(--card2);border-radius:10px;font-weight:600;cursor:pointer">Backup / Hevy-CSV laden</span></label></div>
   <p class="sm mute">Von Hevy umziehen: In Hevy unter Profil → Einstellungen → Daten exportieren die CSV holen und hier laden.</p>
   <button class="danger" data-act="wipe">Alle Daten löschen</button></div>`};
 
 /* ---------- Rendern & Timer ---------- */
-function render(){$('#main').innerHTML=VIEWS[view]();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));$('#nav .mid').classList.toggle('live',!!S.active);$('#topx').innerHTML=S.active&&view!=='train'&&view!=='home'?`<button class="pri" data-act="go" data-v="train">Workout <img class="ic" src="img/ic/stopwatch.png" alt="" style="width:18px;height:18px"></button>`:''}
+function render(){$('#main').innerHTML=VIEWS[view]();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));$('#nav .mid').classList.toggle('live',!!S.active);wakeSync();$('#topx').innerHTML=S.active&&view!=='train'&&view!=='home'?`<button class="pri" data-act="go" data-v="train">Workout <img class="ic" src="img/ic/stopwatch.png" alt="" style="width:18px;height:18px"></button>`:''}
 let rest=null,ac=null;
 function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
 function beep(){try{vibrate();if(!ac)return;[0,.3,.6].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.25,ac.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d+.25);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.26)})}catch(e){}}
@@ -1022,7 +1111,10 @@ function startW(name,items,rid){
   if(S.active){ask('Es läuft schon ein Training. Verwerfen und neu starten?','Neu starten',()=>{S.active=null;startW(name,items,rid)});return}
   const h=new Date().getHours();
   pendingGym=S.settings.gym&&gymName(S.settings.gym)?S.settings.gym:null;
-  S.active={id:uid(),name:name||(h<11?'Morgentraining':h<17?'Mittagstraining':'Abendtraining'),start:Date.now(),routineId:rid||null,gym:pendingGym,exercises:items.map(i=>newAE(i.exId,i))};
+  const dl=rid&&isDeload()&&Object.values(WPL().days).includes(rid);
+  S.active={id:uid(),name:(name||(h<11?'Morgentraining':h<17?'Mittagstraining':'Abendtraining'))+(dl?' (Deload)':''),start:Date.now(),routineId:rid||null,gym:pendingGym,exercises:items.map(i=>newAE(i.exId,i))};
+  items.forEach((it,k)=>{if(it.ss&&S.active.exercises[k+1]){const e=S.active.exercises[k],n=S.active.exercises[k+1];e.ss=e.ss||uid();n.ss=e.ss}});
+  if(dl)for(const e of S.active.exercises){e.sets=e.sets.slice(0,Math.max(1,Math.ceil(e.sets.length/2)));for(const s of e.sets)if(num(s.kg))s.kg=fmt(Math.round(num(s.kg)*.6/2.5)*2.5)}
   pendingGym=null;save();view='train';render();autoGym()}
 let pick=null;
 function openPicker(cb,title='Übungen wählen'){pick={sel:[],q:'',e:'',m:'',cb};openSheet(()=>`${head(title)}
@@ -1038,7 +1130,7 @@ function routineSheet(){return `${head(draft.isNew?'Neue Routine':'Routine bearb
   <label class="lbl">Ordner (optional)</label><input data-f="rfolder" list="folders" value="${esc(draft.folder||'')}" placeholder="z. B. Tim, Partnerin, Push/Pull/Beine"><datalist id="folders">${[...new Set(S.routines.map(r=>r.folder).filter(Boolean))].map(f=>`<option value="${esc(f)}">`).join('')}</datalist>
   <div class="sec">Übungen</div>
   ${draft.items.map((it,i)=>`<div class="card"><div class="row"><b class="grow">${esc(EX(it.exId).n)}</b><button class="ghost" data-act="rMove" data-i="${i}" data-d="-1" aria-label="nach oben">↑</button><button class="ghost" data-act="rMove" data-i="${i}" data-d="1" aria-label="nach unten">↓</button><button class="danger" data-act="rDel" data-i="${i}" aria-label="entfernen">✕</button></div>
-  <div class="grid4">${[['sets','Sätze'],['rmin','Wdh. min'],['rmax','Wdh. max'],['rest','Pause s']].map(([k,l])=>`<label>${l}<input data-f="ritem" data-k="${k}" data-i="${i}" inputmode="numeric" value="${it[k]}"></label>`).join('')}</div></div>`).join('')||'<div class="empty">Noch leer.</div>'}
+  <div class="grid4">${[['sets','Sätze'],['rmin','Wdh. min'],['rmax','Wdh. max'],['rest','Pause s']].map(([k,l])=>`<label>${l}<input data-f="ritem" data-k="${k}" data-i="${i}" inputmode="numeric" value="${it[k]}"></label>`).join('')}</div>${i<draft.items.length-1?`<label class="row sm" style="margin-top:8px;gap:8px"><input type="checkbox" data-f="rss" data-i="${i}" ${it.ss?'checked':''} style="width:22px;min-height:22px"> Supersatz mit der nächsten Übung</label>`:''}</div>`).join('')||'<div class="empty">Noch leer.</div>'}
   <button style="width:100%" data-act="rAdd">+ Übungen hinzufügen</button>
   <button class="pri" style="width:100%;margin-top:10px" data-act="rSave">Routine speichern</button>`}
 function exInfo(id){const ex=EX(id),st=exStats(id),ty=ex.ty;
@@ -1086,7 +1178,8 @@ const ACT={
   addSet:d=>{const e=S.active.exercises[d.i],l=e.sets.at(-1);e.sets.push({t:'N',kg:l?.kg||'',reps:l?.reps||'',sec:l?.sec||'',min:l?.min||'',km:l?.km||'',done:false});save();render()},
   cycleType:d=>{const s=S.active.exercises[d.i].sets[d.j],o=['N','W','D','F'];s.t=o[(o.indexOf(s.t)+1)%4];save();render()},
   check:d=>{audio();const ae=S.active.exercises[d.i],s=ae.sets[d.j];s.done=!s.done;
-    if(s.done){const p=ph(ae,+d.j,suggest(ae),prevSets(ae.exId)),b=ae.sets[d.j-1]||{};for(const k of['kg','reps','sec','min','km'])if(s[k]===''){if(p[k]!==undefined&&p[k]!==''&&p[k]!=='0')s[k]=String(p[k]);else if(b[k])s[k]=b[k]}startRest(ae.rest)}
+    if(s.done){const p=ph(ae,+d.j,suggest(ae),prevSets(ae.exId)),b=ae.sets[d.j-1]||{};for(const k of['kg','reps','sec','min','km'])if(s[k]===''){if(p[k]!==undefined&&p[k]!==''&&p[k]!=='0')s[k]=String(p[k]);else if(b[k])s[k]=b[k]}
+      const sg=ae.ss&&ssInfo(S.active).g[ae.ss];if(!sg||sg.at(-1)===+d.i)startRest(ae.rest);else{rest=null;drawRest()}}
     save();render()},
   applySug:d=>{const ae=S.active.exercises[d.i],g=suggest(ae);if(!g)return;for(const s of ae.sets)if(s.t!=='W'&&!s.done){s.kg=fmt(g.kg);s.reps=String(g.reps)}save();render()},
   exMenu:d=>{const i=+d.i,ae=S.active.exercises[i];openSheet(()=>`${head(EX(ae.exId).n)}
@@ -1094,6 +1187,8 @@ const ACT={
     <div class="grid4" style="grid-template-columns:1fr 1fr;margin-top:8px"><label>Ziel Wdh. min<input data-f="aeR" data-k="rmin" data-i="${i}" inputmode="numeric" value="${ae.rmin}"></label><label>Ziel Wdh. max<input data-f="aeR" data-k="rmax" data-i="${i}" inputmode="numeric" value="${ae.rmax}"></label></div>
     <div class="row" style="margin-top:12px"><button class="grow" data-act="aeMove" data-i="${i}" data-d="-1">↑ Nach oben</button><button class="grow" data-act="aeMove" data-i="${i}" data-d="1">↓ Nach unten</button></div>
     <button style="width:100%;margin-top:8px" data-act="aeSwap" data-i="${i}">Übung tauschen (Gerät belegt)</button>
+    ${ae.ss&&ssInfo(S.active).g[ae.ss]?`<button style="width:100%;margin-top:8px" data-act="ssOff" data-i="${i}">Supersatz auflösen</button>`:i<S.active.exercises.length-1?`<button style="width:100%;margin-top:8px" data-act="ssOn" data-i="${i}">↔ Supersatz mit „${esc(EX(S.active.exercises[i+1].exId).n)}“</button>`:''}
+    ${EX(ae.exId).ty==='w'?`<div class="row" style="margin-top:8px"><button class="grow" data-act="aeWarm" data-i="${i}">Aufwärmsätze einfügen</button>${['Langhantel','Multipresse','Plate-Loaded','Trap Bar','SZ-Stange'].includes(EX(ae.exId).e)?`<button class="grow" data-act="openPlates" data-i="${i}">Scheibenrechner</button>`:''}</div>`:''}
     <button class="danger" style="width:100%;margin-top:8px" data-act="aeDel" data-i="${i}">Übung entfernen</button>`)},
   aeMove:d=>{const a=S.active.exercises,i=+d.i,j=i+ +d.d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];save();closeSheet()},
   aeDel:d=>{S.active.exercises.splice(+d.i,1);save();closeSheet()},
@@ -1166,6 +1261,16 @@ const ACT={
   gymDef:d=>{S.settings.gym=d.id;save();drawSheet()},
   gymLoc:async d=>{try{const c=await getPos(),g=GYMS().find(x=>x.id===d.id);g.lat=c.latitude;g.lng=c.longitude;save();drawSheet();info('Standort für „'+g.name+'“ gespeichert.')}catch(e){info('Standort nicht verfügbar. Bitte Standortzugriff im Browser erlauben.')}},
   gymDel:d=>ask('Studio löschen? Deine Trainings bleiben erhalten.','Löschen',()=>{S.gyms=GYMS().filter(g=>g.id!==d.id);if(S.settings.gym===d.id)S.settings.gym=S.gyms[0]?.id||null;save();drawSheet()}),
+  openWplan:()=>openSheet(wplanSheet),
+  openBackup:()=>openSheet(backupSheet),
+  doBackup:async(d,el)=>{el.textContent='Wird erstellt …';await doBackup(d.p==='1');sheets=[];drawSheet();render()},
+  openRecap:()=>openRecap(),
+  shareRecap:async()=>{const f=new File([recapBlob],'hantelfant-woche.png',{type:'image/png'});try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Meine Trainingswoche'});return}}catch(e){if(e&&e.name==='AbortError')return}ACT.saveRecap()},
+  saveRecap:()=>{try{const a=document.createElement('a');a.href=recapUrl;a.download='hantelfant-woche.png';document.body.appendChild(a);a.click();a.remove()}catch(e){info('Bild lange antippen und „Sichern“ wählen.')}},
+  ssOn:d=>{const a=S.active.exercises,i=+d.i,g=a[i].ss||a[i+1].ss||uid();a[i].ss=g;a[i+1].ss=g;save();closeSheet()},
+  ssOff:d=>{const a=S.active.exercises,g=a[+d.i].ss;for(const e of a)if(e.ss===g)delete e.ss;save();closeSheet()},
+  aeWarm:d=>{const n=warmups(S.active.exercises[+d.i]);save();closeSheet();if(!n)info('Trag zuerst das Arbeitsgewicht ein, dann kann ich die Aufwärmsätze berechnen.')},
+  openPlates:d=>{const ae=S.active.exercises[+d.i],ex=EX(ae.exId),w=ae.sets.find(s=>s.t!=='W'&&num(s.kg));plate={kg:w?num(w.kg):60,bar:ex.e==='SZ-Stange'?10:['Plate-Loaded','Multipresse'].includes(ex.e)?0:20};openSheet(plateSheet)},
   routineMenu:d=>{const r=S.routines.find(x=>x.id===d.id);openSheet(()=>`${head(r.name)}<button style="width:100%" data-act="editRoutine" data-id="${r.id}">Bearbeiten</button><button style="width:100%;margin-top:8px" data-act="shareRoutine" data-id="${r.id}">Teilen</button><button style="width:100%;margin-top:8px" data-act="dupRoutine" data-id="${r.id}">Duplizieren</button><button class="danger" style="width:100%;margin-top:8px" data-act="delRoutine" data-id="${r.id}">Löschen</button>`)},
   dupRoutine:d=>{const r=S.routines.find(x=>x.id===d.id);S.routines.push({...JSON.parse(JSON.stringify(r)),id:uid(),name:r.name+' (Kopie)'});save();sheets=[];drawSheet();render()},
   delRoutine:d=>ask('Routine löschen?','Löschen',()=>{S.routines=S.routines.filter(r=>r.id!==d.id);save();sheets=[];drawSheet()}),
@@ -1202,9 +1307,15 @@ document.addEventListener('input',e=>{const el=e.target,d=el.dataset,v=el.value;
     case'rfolder':draft.folder=v.trim();break;
     case'ritem':draft.items[d.i][d.k]=num(v)||0;break;
     case'cf':window._c[d.k]=v;break;
+    case'plkg':plate.kg=num(v);$('#plRes').innerHTML=plateRes();break;
     case'setting':S.settings[d.k]=num(v)||DEF[d.k];save();break}});
 document.addEventListener('change',e=>{const el=e.target,d=el.dataset,v=el.value;
   if(d.f==='sex'){S.settings.sex=v;save();return}
+  if(d.f==='wpday'){WPL().days[d.d]=v||null;if(!S.wplan.start)S.wplan.start=weekStart();save();return}
+  if(d.f==='deload'){S.settings.deload=+v;WPL().start=WPL().start||weekStart();save();drawSheet();return}
+  if(d.f==='plbar'){plate.bar=+v;drawSheet();return}
+  if(d.f==='rss'){draft.items[d.i].ss=el.checked;return}
+  if(d.f==='feat'){S.settings.f=S.settings.f||{};S.settings.f[d.k]=el.checked;save();wakeSync();return}
   if(d.f==='wgym'){S.active.gym=v||null;const untouched=!S.active.exercises.some(e=>e.sets.some(s=>s.done));if(untouched){S.active.exercises=S.active.exercises.map(e=>newAE(e.exId,{sets:e.sets.length,rmin:e.rmin,rmax:e.rmax,rest:e.rest}))}save();render();return}
   if(d.f==='ciDay'){S.settings.ciDay=+v;save();return}
   if(d.f==='cmpA'){cmpA=v;drawSheet();return}
@@ -1221,7 +1332,8 @@ function info(msg){openSheet(()=>`<h3 style="margin:6px 0 16px">${esc(msg)}</h3>
 /* ---------- Import: eigenes Backup oder Hevy-CSV ---------- */
 function importText(t,name){
   if(/^\s*\{/.test(t)){try{const d=JSON.parse(t);if(!Array.isArray(d.workouts))throw 0;
-    ask(`Backup mit ${d.workouts.length} Trainings laden? Aktuelle Daten werden ersetzt.`,'Laden',()=>{S={v:1,custom:[],routines:[],workouts:[],active:null,...d,settings:{...DEF,...d.settings}};reMap();save()})}catch(e){info('Das ist kein gültiges Hantelfant-Backup.')}return}
+    ask(`Backup mit ${d.workouts.length} Trainings${d.photos?' und '+Object.keys(d.photos).length+' Fotos':''} laden? Aktuelle Daten werden ersetzt.`,'Laden',async()=>{const ph=d.photos;delete d.photos;S={v:1,custom:[],routines:[],workouts:[],active:null,...d,settings:{...DEF,...d.settings}};reMap();save();
+      if(ph)for(const[id,u]of Object.entries(ph)){try{await idb.put(id,await (await fetch(u)).blob())}catch(e){}}render()})}catch(e){info('Das ist kein gültiges Hantelfant-Backup.')}return}
   try{const n=importHevy(t);save();reMap();view='history';render();info(`${n} Training${n===1?'':'s'} aus Hevy übernommen.`)}catch(e){info('CSV nicht erkannt: '+e.message)}}
 function csv(t){const out=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
   if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
