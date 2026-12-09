@@ -25,5 +25,5 @@ Seite im Handy-Browser öffnen → Menü → „Zum Startbildschirm hinzufügen�
 - KI-Trainingspläne
 - Installierbare App
 
-## Bildnachweis
-Übungsfotos aus [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Public Domain / Unlicense), verkleinert.
+## Bilder
+Eigene KI-generierte Übungsillustrationen.
