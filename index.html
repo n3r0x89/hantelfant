@@ -128,6 +128,9 @@ tr.done .ck{background:var(--grn);color:#fff}
 .lg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
 
 .pr{color:var(--yel);font-weight:700}
+.ic{display:inline-block;vertical-align:-4px;object-fit:contain}
+.tile .ic{width:30px!important;height:30px!important}
+
 .ci-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .ci-grid .ph{aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:var(--card2);position:relative;cursor:pointer}
 .ci-grid .ph img,.cmp img,.ci-big{width:100%;height:100%;object-fit:cover;display:block}
@@ -592,7 +595,7 @@ function streakInfo(){const ws=S.workouts;if(!ws.length)return{weeks:0,rest:0};c
   const last=Math.max(...ws.map(w=>w.end||w.start)),d=new Date();const rest=Math.max(0,Math.floor((new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()-new Date(new Date(last).toDateString()).getTime())/DAY));
   return{weeks,rest}}
 function calSheet(){const si=streakInfo(),ws=sorted(),now=new Date();const first=ws.length?new Date(ws.at(-1).start):now;
-  let html=`${head('Kalender')}<div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><b>🔥 ${si.weeks} Wo.</b><span>Serie (Wochen mit Training)</span></div><div class="stat"><b>🌙 ${si.rest}</b><span>Ruhetage seit letztem Training</span></div></div>`;
+  let html=`${head('Kalender')}<div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><b><img class="ic" src="img/ic/flame.png" alt="" style="width:24px;height:24px"> ${si.weeks} Wo.</b><span>Serie (Wochen mit Training)</span></div><div class="stat"><b><img class="ic" src="img/ic/moon.png" alt="" style="width:24px;height:24px"> ${si.rest}</b><span>Ruhetage seit letztem Training</span></div></div>`;
   let y=now.getFullYear(),mo=now.getMonth();
   for(let k=0;k<12;k++){const start=new Date(y,mo,1);if(start<new Date(first.getFullYear(),first.getMonth(),1)&&k>0)break;
     const days=new Date(y,mo+1,0).getDate(),off=(start.getDay()+6)%7,cnt=ws.filter(w=>{const d=new Date(w.start);return d.getFullYear()===y&&d.getMonth()===mo}).length;
@@ -622,7 +625,7 @@ function statsSheet(){const now=Date.now(),R=statRange*DAY,cur=S.workouts.filter
   <div class="card radar" style="margin-top:12px"><b>Muskelverteilung</b><div class="sm mute">Rot: letzte ${statRange} Tage · gestrichelt: die ${statRange} Tage davor</div>${radar(groupSets(cur),groupSets(prev))}</div>
   <div class="card"><b>Sätze pro Muskelgruppe</b><div class="sm mute" style="margin-bottom:6px">Mitarbeitende Muskeln zählen halb</div>${rows.map(([m,v])=>`<div class="hbar"><span>${esc(m)}</span><div class="t"><i style="width:${v/mx*100}%"></i></div><em>${Math.round(v)}</em></div>`).join('')}</div>
   <div class="card"><b>Hauptübungen</b><div class="list">${top.map(([id,n])=>`<div class="it" data-act="exInfo" data-id="${id}">${thumb(EX(id))}<div class="grow">${esc(EX(id).n)}<small>${n}× trainiert</small></div></div>`).join('')||'<div class="empty">Noch keine Trainings in diesem Zeitraum.</div>'}</div></div>
-  <button style="width:100%" data-act="monthReport">📅 Monatsbericht ansehen</button>`}
+  <button style="width:100%" data-act="monthReport"><img class="ic" src="img/ic/calendar.png" alt="" style="width:20px;height:20px"> Monatsbericht ansehen</button>`}
 let repMonth=null;
 function monthSheet(){const now=new Date();if(!repMonth)repMonth=[now.getFullYear(),now.getMonth()];const[y,m]=repMonth;
   const inM=(yy,mm)=>S.workouts.filter(w=>{const d=new Date(w.start);return d.getFullYear()===yy&&d.getMonth()===mm});
@@ -635,7 +638,7 @@ function monthSheet(){const now=new Date();if(!repMonth)repMonth=[now.getFullYea
   <div class="wbars" style="height:100px">${months.map(x=>`<div class="${x.n?'':'z'} ${x.cur?'cur':''}" style="height:${x.n/mx*100}%">${x.cur&&x.n?`<i>${x.n}</i>`:''}<span>${x.l}</span></div>`).join('')}</div>
   <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><b>${a.n}</b><span>Trainings ${diff(a.n,b.n,v=>v)}</span></div><div class="stat"><b>${dur(a.d)}</b><span>Dauer ${diff(a.d,b.d,dur)}</span></div>
   <div class="stat"><b>${vol(a.v)}</b><span>Volumen ${diff(a.v,b.v,vol)}</span></div><div class="stat"><b>${a.s}</b><span>Sätze ${diff(a.s,b.s,v=>v)}</span></div></div>
-  ${a.pr?`<div class="card" style="margin-top:10px"><b class="pr">🏆 ${a.pr} neue Rekorde</b></div>`:''}
+  ${a.pr?`<div class="card" style="margin-top:10px"><b class="pr"><img class="ic" src="img/ic/trophy.png" alt="" style="width:20px;height:20px"> ${a.pr} neue Rekorde</b></div>`:''}
   <div class="card" style="margin-top:10px"><b>Meiste Sätze</b><div class="list">${top.map(([id,n])=>`<div class="it" data-act="exInfo" data-id="${id}">${thumb(EX(id))}<div class="grow">${esc(EX(id).n)}<small>${n} Sätze</small></div></div>`).join('')||'<div class="empty">Kein Training in diesem Monat.</div>'}</div></div>`}
 const MFIELDS=[['kg','Körpergewicht','kg'],['fat','Körperfett','%'],['waist','Bauchumfang','cm'],['chest','Brustumfang','cm'],['arm','Oberarm','cm'],['thigh','Oberschenkel','cm']];
 let mField='kg';
@@ -651,7 +654,7 @@ const idb=(()=>{let dbp;const open=()=>dbp||(dbp=new Promise((res,rej)=>{const r
   return{put:(k,v)=>tx('readwrite',s=>s.put(v,k)),get:k=>tx('readonly',s=>s.get(k)),del:k=>tx('readwrite',s=>s.delete(k))}})();
 const purl={};
 function hydratePhotos(){document.querySelectorAll('img[data-photo]:not([src])').forEach(el=>{const id=el.dataset.photo;
-  if(purl[id]){el.src=purl[id];return}idb.get(id).then(b=>{if(b){purl[id]=URL.createObjectURL(b);el.src=purl[id]}else el.replaceWith(Object.assign(document.createElement('div'),{className:'noimg',textContent:'📷'}))}).catch(()=>{})})}
+  if(purl[id]){el.src=purl[id];return}idb.get(id).then(b=>{if(b){purl[id]=URL.createObjectURL(b);el.src=purl[id]}else el.replaceWith(Object.assign(document.createElement('div'),{className:'noimg',innerHTML:'<img class="ic" src="img/ic/camera.png" alt="" style="width:40px;height:40px">'}))}).catch(()=>{})})}
 function compressImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const M=1000,s=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');
   c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(),'image/jpeg',.82)};im.onerror=rej;im.src=u})}
 const CI=()=>(S.checkins=S.checkins||[]);
@@ -659,7 +662,7 @@ function ciDue(){const day=+(S.settings.ciDay||1),now=new Date(),wd=(now.getDay(
 function lastKg(){const m=(S.measures||[]).filter(x=>x.kg).sort((a,b)=>b.t-a.t)[0];return m?m.kg:''}
 let ciNew=null;
 function ciSheet(){return `${head('Wöchentlicher Check-in')}<p class="sm mute" style="margin-top:0">Immer gleich fotografieren: gleiches Licht, gleiche Pose, gleicher Abstand – dann sieht man den Fortschritt am besten.</p>
-  <label style="display:block;cursor:pointer"><input type="file" accept="image/*" data-f="ciFile" hidden><div class="ciprev" id="ciPrev">${ciNew&&ciNew.url?`<img src="${ciNew.url}" alt="Vorschau">`:'📸<br>Foto aufnehmen<br>oder auswählen'}</div></label>
+  <label style="display:block;cursor:pointer"><input type="file" accept="image/*" data-f="ciFile" hidden><div class="ciprev" id="ciPrev">${ciNew&&ciNew.url?`<img src="${ciNew.url}" alt="Vorschau">`:'<img class="ic" src="img/ic/camera.png" alt="" style="width:56px;height:56px"><br>Foto aufnehmen<br>oder auswählen'}</div></label>
   <label class="lbl">Aktuelles Gewicht (kg)</label><input id="ciKg" inputmode="decimal" value="${esc(ciNew&&ciNew.kg!=null?ciNew.kg:fmt(lastKg(),1))}">
   <label class="lbl">Notiz (optional)</label><input id="ciNote" placeholder="z. B. morgens nüchtern" value="${esc(ciNew&&ciNew.note||'')}">
   <button class="pri" style="width:100%;margin-top:14px" data-act="saveCi">Check-in speichern</button>`}
@@ -668,12 +671,12 @@ function progressSheet(){const cs=CI().slice().sort((a,b)=>a.t-b.t),ph=cs.filter
   const A=ph.find(c=>c.id===cmpA)||ph[0],B=ph.find(c=>c.id===cmpB)||ph.at(-1);
   const opt=sel=>ph.map(c=>`<option value="${c.id}" ${c.id===sel.id?'selected':''}>${dday(c.t)}${c.kg?' · '+fmt(c.kg,1)+' kg':''}</option>`).join('');
   let diff='';if(A&&B&&A!==B){const wk=Math.round((B.t-A.t)/(7*DAY)),d=(B.kg||0)-(A.kg||0);diff=`<div class="sm" style="text-align:center;margin-top:6px">${wk} Woche${wk===1?'':'n'} Unterschied${A.kg&&B.kg?` · <b style="color:${d<=0?'var(--grn)':'var(--yel)'}">${d>0?'+':''}${fmt(d,1)} kg</b>`:''}</div>`}
-  return `${head('Fortschritt')}<button class="pri" style="width:100%" data-act="openCi">📸 Neuer Check-in</button>
-  ${ph.length>=2?`<div class="card" style="margin-top:12px"><b>Vorher / Nachher</b><div class="filters"><select data-f="cmpA">${opt(A)}</select><select data-f="cmpB">${opt(B)}</select></div>
+  return `${head('Fortschritt')}<button class="pri" style="width:100%" data-act="openCi"><img class="ic" src="img/ic/camera.png" alt="" style="width:20px;height:20px"> Neuer Check-in</button>
+  ${ph.length>=2?`<div class="card" style="margin-top:12px"><b><img class="ic" src="img/ic/beforeafter.png" alt="" style="width:20px;height:20px"> Vorher / Nachher</b><div class="filters"><select data-f="cmpA">${opt(A)}</select><select data-f="cmpB">${opt(B)}</select></div>
     <div class="cmp"><div><img data-photo="${A.id}" alt="Vorher"></div><div><img data-photo="${B.id}" alt="Nachher"></div></div>${diff}</div>`:''}
   <div class="card chart" style="margin-top:12px">${pts.length?`<b>Gewicht: ${fmt(pts.at(-1).v,1)} kg</b>${pts.length>1?` <span class="sm mute">(${pts.at(-1).v-pts[0].v>0?'+':''}${fmt(pts.at(-1).v-pts[0].v,1)} kg seit ${new Date(pts[0].t).toLocaleDateString('de-DE')})</span>`:''}`:''}${chart(pts)}</div>
   <div class="sec">${cs.length} Check-ins</div>
-  <div class="ci-grid">${cs.slice().reverse().map(c=>`<div class="ph" data-act="ciView" data-id="${c.id}">${c.photo?`<img data-photo="${c.id}" alt="">`:'<div class="noimg">⚖️</div>'}<span>${new Date(c.t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'})}${c.kg?'<br>'+fmt(c.kg,1)+' kg':''}</span></div>`).join('')||'<div class="empty" style="grid-column:1/-1">Noch keine Check-ins. Mach jede Woche ein Foto und trag dein Gewicht ein.</div>'}</div>
+  <div class="ci-grid">${cs.slice().reverse().map(c=>`<div class="ph" data-act="ciView" data-id="${c.id}">${c.photo?`<img data-photo="${c.id}" alt="">`:'<div class="noimg"><img class="ic" src="img/ic/scale.png" alt="" style="width:48px;height:48px"></div>'}<span>${new Date(c.t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'})}${c.kg?'<br>'+fmt(c.kg,1)+' kg':''}</span></div>`).join('')||'<div class="empty" style="grid-column:1/-1">Noch keine Check-ins. Mach jede Woche ein Foto und trag dein Gewicht ein.</div>'}</div>
   <p class="sm mute">Fotos bleiben nur auf diesem Handy und sind nicht im Backup enthalten.</p>`}
 function ciView(c){return `${head(dday(c.t))}${c.photo?`<img class="ci-big" data-photo="${c.id}" alt="Fortschrittsfoto">`:''}<div class="stats" style="grid-template-columns:1fr;margin-top:10px"><div class="stat"><b>${c.kg?fmt(c.kg,1)+' kg':'–'}</b><span>${esc(c.note||'Gewicht')}</span></div></div>
   <button class="danger" style="width:100%;margin-top:10px" data-act="delCi" data-id="${c.id}">Check-in löschen</button>`}
@@ -683,7 +686,7 @@ const PROF=()=>(S.profile=S.profile||{});
 const GOALS={muskel:'Muskelaufbau',kraft:'Kraft',straffen:'Straffen & Form',abnehmen:'Abnehmen & Fitness'};
 const LEVELS={neu:'Einsteiger',fort:'Fortgeschritten'};
 const EQUIPS={gym:'Studio – alles da',mach:'Studio – lieber Maschinen & Kabel',db:'Zuhause mit Kurzhanteln',bw:'Ohne Geräte'};
-function profForm(first){const p=PROF();return `${head(first?'Willkommen bei Hantelfant 🐘':'Mein Profil')}
+function profForm(first){const p=PROF();return `${head(first?'Willkommen bei Hantelfant':'Mein Profil')}${first?'<div style="text-align:center;margin:-6px 0 6px"><img class="ic" src="img/ic/fant-cheer.png" alt="" style="width:90px;height:90px"></div>':''}
   ${first?'<p class="sm mute" style="margin-top:0">Ein paar Angaben helfen beim Erstellen deiner Trainingspläne. Alles ist freiwillig und bleibt nur auf deinem Handy.</p>':''}
   <label class="lbl">Name</label><input id="pf_name" value="${esc(p.name||'')}" placeholder="z. B. Tim">
   <div class="grid4" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px"><label>Größe (cm)<input id="pf_height" inputmode="numeric" value="${esc(p.height||'')}"></label><label>Gewicht (kg)<input id="pf_weight" inputmode="decimal" value="${esc(p.weight?fmt(p.weight,1):'')}"></label><label>Alter<input id="pf_age" inputmode="numeric" value="${esc(p.age||'')}"></label></div>
@@ -761,7 +764,7 @@ function buildPlan(o){const split=o.days<=1?['GK_A']:o.days===2?['GK_A','GK_B']:
     return{name:(split.filter(k=>k===key).length>1?name.replace(/ [ABC]$/,'')+' '+'ABC'[v]:name),items}})}
 function genSheet(){const o=gen.o;
   const chips=(k,obj)=>`<div class="seg" style="flex-wrap:wrap">${Object.entries(obj).map(([v,l])=>`<button class="${String(o[k])===String(v)?'on':''}" data-act="genSet" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
-  return `${head('Plan erstellen 🤖')}<p class="sm mute" style="margin-top:0">Beschreib kurz, was du willst – oder wähl unten aus. Beispiel: „3x pro Woche, Fokus Rücken und Po, lieber Maschinen, 60 Minuten“.</p>
+  return `${head('Plan erstellen')}<div style="text-align:center;margin:-6px 0 4px"><img class="ic" src="img/ic/fant-plan.png" alt="" style="width:80px;height:80px"></div><p class="sm mute" style="margin-top:0">Beschreib kurz, was du willst – oder wähl unten aus. Beispiel: „3x pro Woche, Fokus Rücken und Po, lieber Maschinen, 60 Minuten“.</p>
   <textarea id="genText" placeholder="Was möchtest du trainieren oder erreichen?" style="min-height:80px">${esc(o.text)}</textarea>
   <label class="lbl">Ziel</label>${chips('goal',GOALS)}
   <label class="lbl">Tage pro Woche</label>${chips('days',{1:'1',2:'2',3:'3',4:'4',5:'5',6:'6'})}
@@ -770,12 +773,12 @@ function genSheet(){const o=gen.o;
   <label class="lbl">Erfahrung</label>${chips('level',LEVELS)}
   <label class="lbl">Schwerpunkte (optional)</label><div class="seg" style="flex-wrap:wrap">${Object.keys(FOCUS).map(f=>`<button class="${o.focus.includes(f)?'on':''}" data-act="genFocus" data-f="${f}">${f}</button>`).join('')}</div>
   <button class="pri" style="width:100%;margin-top:14px;min-height:52px" data-act="genRun">Plan erstellen</button>
-  <button style="width:100%;margin-top:8px" data-act="openClaude">✨ Mit Claude erstellen (kostenlos)</button>`}
+  <button style="width:100%;margin-top:8px" data-act="openClaude"><img class="ic" src="img/ic/ai.png" alt="" style="width:20px;height:20px"> Mit Claude erstellen (kostenlos)</button>`}
 function readGenForm(){if($('#genText'))gen.o.text=$('#genText').value}
 function planSheet(){const pl=gen.plan;return `${head('Dein Plan')}<p class="sm mute" style="margin-top:0">${esc(gen.tip||`${GOALS[gen.o.goal]} · ${pl.length} Tag${pl.length===1?'':'e'} pro Woche · ${EQUIPS[gen.o.equip]}`)}</p>
   ${pl.map(r=>`<div class="card"><h3>${esc(r.name)}</h3><div class="list">${r.items.map(i=>{const x=EX(i.exId);return `<div class="it" data-act="exInfo" data-id="${x.id}">${thumb(x)}<div class="grow">${esc(x.n)}<small>${i.sets} × ${i.rmin}–${i.rmax} ${x.ty==='t'?'Sek.':x.ty==='c'?'Min.':'Wdh.'} · Pause ${i.rest}s</small></div></div>`}).join('')}</div></div>`).join('')}
   <button class="pri" style="width:100%;min-height:52px" data-act="genSave">Alle ${pl.length} Routinen übernehmen</button>
-  <div class="row" style="margin-top:8px">${gen.src==='ai'?'':'<button class="grow" data-act="genAgain">🔀 Andere Übungen</button>'}<button class="grow" data-act="closeSheet">Anpassen</button></div>`}
+  <div class="row" style="margin-top:8px">${gen.src==='ai'?'':'<button class="grow" data-act="genAgain"><img class="ic" src="img/ic/dice.png" alt="" style="width:20px;height:20px"> Andere Übungen</button>'}<button class="grow" data-act="closeSheet">Anpassen</button></div>`}
 function aiPrompt(){const o=gen.o,p=PROF();
   const names=ALL().map(x=>x.n).join('; ');
   return `Du bist ein erfahrener Personal Trainer. Erstelle mir einen Trainingsplan für meine App „Hantelfant“.
@@ -791,7 +794,7 @@ function parseAI(txt){const t=String(txt||'');const d=JSON.parse(t.slice(t.index
   const byName={};for(const x of ALL())byName[x.n.toLowerCase()]=x.id;let miss=0;
   const plan=(d.routines||[]).map(rt=>({name:String(rt.name||'Training'),items:(rt.items||[]).map(i=>{const id=byName[String(i.exercise||'').toLowerCase().trim()]||matchName(i.exercise);if(!(id&&MAP[id])){miss++;return null}return{exId:id,sets:+i.sets||3,rmin:+i.rmin||8,rmax:+i.rmax||12,rest:+i.rest||90}}).filter(Boolean)})).filter(r=>r.items.length);
   if(!plan.length)throw 0;return{plan,tip:(d.tip||'')+(miss?` (${miss} unbekannte Übung${miss>1?'en':''} übersprungen)`:'')}}
-function claudeSheet(){return `${head('Plan mit Claude ✨')}<p class="sm mute" style="margin-top:0">Kostenlos über die normale Claude-App – in 3 Schritten:</p>
+function claudeSheet(){return `${head('Plan mit Claude')}<p class="sm mute" style="margin-top:0">Kostenlos über die normale Claude-App – in 3 Schritten:</p>
   <div class="card"><b>1. Prompt kopieren</b><p class="sm mute">Enthält dein Profil, deinen Wunsch und alle Übungen der App.</p><button class="pri" style="width:100%" data-act="copyAiPrompt">Prompt kopieren</button><textarea readonly id="aiPrompt" style="margin-top:8px;min-height:70px;font-size:12px">${esc(aiPrompt())}</textarea></div>
   <div class="card"><b>2. In Claude einfügen</b><p class="sm mute">Claude-App öffnen, neuen Chat starten, Prompt einfügen und absenden.</p><a href="https://claude.ai/new" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:var(--card2);color:var(--ink);font-weight:600;text-decoration:none">Claude öffnen ↗</a></div>
   <div class="card"><b>3. Antwort hier einfügen</b><p class="sm mute">Claudes Antwort (den Code-Block) kopieren und hier einfügen.</p><textarea id="aiAnswer" placeholder='{"tip": … "routines": …}'></textarea><button class="pri" style="width:100%;margin-top:8px" data-act="aiImport">Plan übernehmen</button></div>`}
@@ -812,7 +815,7 @@ VIEWS.train=()=>{
   if(!A){
     $('#title').textContent='Training';
     return `<button class="pri" style="width:100%;min-height:56px;font-size:18px" data-act="startEmpty">+ Leeres Training starten</button>
-    <button style="width:100%;margin-top:8px;min-height:50px" data-act="openGen">🤖 Trainingsplan erstellen lassen</button>
+    <button style="width:100%;margin-top:8px;min-height:50px" data-act="openGen"><img class="ic" src="img/ic/fant-plan.png" alt="" style="width:30px;height:30px"> Trainingsplan erstellen lassen</button>
     <div class="row" style="margin:22px 0 10px"><div class="sec grow" style="margin:0">Meine Routinen</div><button data-act="importRoutine">Importieren</button><button data-act="newRoutine">+ Neu</button></div>
     ${(()=>{const rc=r=>`<div class="card"><div class="row"><div class="grow" data-act="editRoutine" data-id="${r.id}" style="cursor:pointer"><h3>${esc(r.name)}</h3><div class="mute sm">${r.items.length} Übungen · ${r.items.map(i=>esc(EX(i.exId).n)).join(', ')}</div></div><button class="ghost" data-act="routineMenu" data-id="${r.id}" aria-label="Optionen">⋯</button><button class="pri" data-act="startRoutine" data-id="${r.id}">Start</button></div></div>`;const fs=[...new Set(S.routines.map(r=>r.folder||''))].sort((a,b)=>!a?1:!b?-1:a.localeCompare(b,'de'));
       if(fs.length<=1&&!fs[0])return S.routines.map(rc).join('');
@@ -842,7 +845,7 @@ function exCard(ae,i){
   <input class="note" data-f="note" data-i="${i}" value="${esc(ae.note||'')}" placeholder="Notiz (z. B. Sitzhöhe 4, Griff eng)"></div>`}
 
 function wCard(w){const prs=w.prs||[];return `<div class="card" data-act="wDetail" data-id="${w.id}" style="cursor:pointer"><div class="row"><h3 class="grow">${esc(w.name)}</h3><span class="mute sm">${dday(w.start)}</span></div>
-  <div class="row sm mute" style="margin:4px 0 8px"><span>⏱ ${dur(w.end-w.start)}</span><span>· ${vol(wVol(w))}</span><span>· ${wSets(w)} Sätze</span>${prs.length?`<span class="pr">· ${prs.length} PR</span>`:''}</div>
+  <div class="row sm mute" style="margin:4px 0 8px"><span><img class="ic" src="img/ic/stopwatch.png" alt="" style="width:16px;height:16px"> ${dur(w.end-w.start)}</span><span>· ${vol(wVol(w))}</span><span>· ${wSets(w)} Sätze</span>${prs.length?`<span class="pr">· ${prs.length} PR</span>`:''}</div>
   <div class="sm">${w.exercises.map(e=>`${e.sets.length}× ${esc(EX(e.exId).n)}`).join('<br>')}</div></div>`}
 
 VIEWS.routines=()=>{view='train';return VIEWS.train()};
@@ -853,13 +856,13 @@ VIEWS.home=()=>{$('#title').textContent='Hantelfant';
   return `<div class="mute sm" style="margin:-4px 0 12px">${PROF().name?'Hallo '+esc(PROF().name)+' · ':''}${new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</div>
   ${A?`<div class="card live" data-act="go" data-v="train"><div class="grow"><b>Workout läuft</b><div class="sm">${esc(A.name)} · ${actSummary()}</div></div><span class="clock" id="wtime">${clock((Date.now()-A.start)/1000)}</span></div>`
      :`<button class="pri" style="width:100%;min-height:56px;font-size:18px;margin-bottom:12px" data-act="go" data-v="train">Training starten</button>`}
-  ${ciDue()?`<div class="card due" data-act="openCi" style="cursor:pointer"><span style="font-size:30px">📸</span><div class="grow"><b>Wöchentlicher Check-in</b><div class="sm mute">Foto und Gewicht für diese Woche fehlen noch</div></div><span class="mute">›</span></div>`:''}
+  ${ciDue()?`<div class="card due" data-act="openCi" style="cursor:pointer"><img class="ic" src="img/ic/camera.png" alt="" style="width:40px;height:40px"><div class="grow"><b>Wöchentlicher Check-in</b><div class="sm mute">Foto und Gewicht für diese Woche fehlen noch</div></div><span class="mute">›</span></div>`:''}
   <div class="stats"><div class="stat"><b>${ws.length}</b><span>Trainings diese Woche</span></div><div class="stat"><b>${sets}</b><span>Sätze</span></div><div class="stat"><b>${vol(v)}</b><span>Volumen</span></div></div>
   <div style="height:12px"></div>${bodyCard()}
   <div class="sec">Letztes Training</div>${last?lastCard(last):'<div class="card empty">Hier erscheint dein letztes Training.<br><span class="sm">Tipp: Unter Profil kannst du deine Daten aus Hevy übernehmen.</span></div>'}`};
 function lastCard(w){const prs=w.prs||[];
   return `<div class="card"><div class="row" data-act="wDetail" data-id="${w.id}" style="cursor:pointer"><div class="grow"><h3>${esc(w.name)}</h3><div class="mute sm">${dday(w.start)}</div></div><span class="mute">›</span></div>
-  <div class="row" style="margin:10px 0 4px"><span class="chip">⏱ ${dur(w.end-w.start)}</span><span class="chip">${vol(wVol(w))}</span><span class="chip">${wSets(w)} Sätze</span>${prs.length?`<span class="chip pr">🏆 ${prs.length} PR</span>`:''}</div>
+  <div class="row" style="margin:10px 0 4px"><span class="chip"><img class="ic" src="img/ic/stopwatch.png" alt="" style="width:16px;height:16px"> ${dur(w.end-w.start)}</span><span class="chip">${vol(wVol(w))}</span><span class="chip">${wSets(w)} Sätze</span>${prs.length?`<span class="chip pr"><img class="ic" src="img/ic/trophy.png" alt="" style="width:16px;height:16px"> ${prs.length} PR</span>`:''}</div>
   <div class="list">${w.exercises.map(e=>{const ex=EX(e.exId),ws=e.sets.filter(s=>s.t!=='W');let best=ws[0];for(const s of ws)if(ex.ty==='w'?e1(s.kg,s.reps)>e1(best.kg,best.reps):(s.reps||s.sec||s.km)>(best.reps||best.sec||best.km))best=s;
     return `<div class="it" data-act="exInfo" data-id="${ex.id}">${thumb(ex)}<div class="grow">${esc(ex.n)}<small>${e.sets.length} Sätze${best?` · Bester: ${pvTxt(best,ex.ty).replace('×',' kg × ')}`:''}</small></div></div>`}).join('')}</div>
   <div class="row" style="margin-top:10px"><button class="grow" data-act="wDetail" data-id="${w.id}">Details</button><button class="grow" data-act="repeatW" data-id="${w.id}">Wiederholen</button></div></div>`}
@@ -890,10 +893,10 @@ VIEWS.settings=()=>{$('#title').textContent='Profil';const st=S.settings;
   const si=streakInfo(),wk=S.workouts.filter(w=>w.start>=weekStart());
   const pf=PROF(),bits=[pf.height&&pf.height+' cm',lastKg()&&fmt(lastKg(),1)+' kg',pf.age&&pf.age+' J.',pf.goal&&GOALS[pf.goal]].filter(Boolean).join(' · ');
   return `<div class="card row" data-act="editProfile" style="cursor:pointer;margin-bottom:12px"><span class="ico" style="width:52px;height:52px;font-size:22px;background:var(--red);color:#fff">${esc((pf.name||'?')[0].toUpperCase())}</span><div class="grow"><b style="font-size:19px">${esc(pf.name||'Profil einrichten')}</b><div class="sm mute">${esc(bits||'Name, Größe, Gewicht, Alter – freiwillig')}</div></div><span class="mute">✎</span></div>
-  <div class="stats"><div class="stat"><b>${tot}</b><span>Trainings</span></div><div class="stat"><b>🔥 ${si.weeks} Wo.</b><span>Serie</span></div><div class="stat"><b>${vol(tv)}</b><span>bewegt gesamt</span></div></div>
+  <div class="stats"><div class="stat"><b>${tot}</b><span>Trainings</span></div><div class="stat"><b><img class="ic" src="img/ic/flame.png" alt="" style="width:24px;height:24px"> ${si.weeks} Wo.</b><span>Serie</span></div><div class="stat"><b>${vol(tv)}</b><span>bewegt gesamt</span></div></div>
   <div class="card" style="margin-top:12px"><div class="row"><b class="grow">${wkMetric==='dur'?dur(wk.reduce((a,w)=>a+w.end-w.start,0)):wkMetric==='vol'?vol(wk.reduce((a,w)=>a+wVol(w),0)):wk.reduce((a,w)=>a+wReps(w),0)+' Wdh.'} diese Woche</b><span class="mute sm">letzte 12 Wochen</span></div>
   ${weekBars()}<div class="seg">${[['dur','Dauer'],['vol','Volumen'],['reps','Wiederholungen']].map(([k,l])=>`<button class="${wkMetric===k?'on':''}" data-act="wkMetric" data-k="${k}">${l}</button>`).join('')}</div></div>
-  <div class="tiles"><button class="tile" data-act="openStats"><span>📊</span>Statistiken</button><button class="tile" data-act="openProgress"><span>📸</span>Fortschritt</button><button class="tile" data-act="openMeas"><span>📏</span>Messungen</button><button class="tile" data-act="openCal"><span>📅</span>Kalender</button></div>
+  <div class="tiles"><button class="tile" data-act="openStats"><img class="ic" src="img/ic/stats.png" alt="" style="width:30px;height:30px">Statistiken</button><button class="tile" data-act="openProgress"><img class="ic" src="img/ic/beforeafter.png" alt="" style="width:30px;height:30px">Fortschritt</button><button class="tile" data-act="openMeas"><img class="ic" src="img/ic/tape.png" alt="" style="width:30px;height:30px">Messungen</button><button class="tile" data-act="openCal"><img class="ic" src="img/ic/calendar.png" alt="" style="width:30px;height:30px">Kalender</button></div>
   <div class="sec">Einstellungen</div><div class="card">
   <label class="lbl">Figur für die Muskelkarte</label><select data-f="sex"><option value="m" ${st.sex!=='w'?'selected':''}>Mann</option><option value="w" ${st.sex==='w'?'selected':''}>Frau</option></select>
   <label class="lbl">Tag für den wöchentlichen Check-in</label><select data-f="ciDay">${['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'].map((d,i)=>`<option value="${i+1}" ${+(st.ciDay||1)===i+1?'selected':''}>${d}</option>`).join('')}</select>
@@ -908,7 +911,7 @@ VIEWS.settings=()=>{$('#title').textContent='Profil';const st=S.settings;
   <button class="danger" data-act="wipe">Alle Daten löschen</button></div>`};
 
 /* ---------- Rendern & Timer ---------- */
-function render(){$('#main').innerHTML=VIEWS[view]();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));$('#nav .mid').classList.toggle('live',!!S.active);$('#topx').innerHTML=S.active&&view!=='train'&&view!=='home'?`<button class="pri" data-act="go" data-v="train">Workout ⏱</button>`:''}
+function render(){$('#main').innerHTML=VIEWS[view]();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));$('#nav .mid').classList.toggle('live',!!S.active);$('#topx').innerHTML=S.active&&view!=='train'&&view!=='home'?`<button class="pri" data-act="go" data-v="train">Workout <img class="ic" src="img/ic/stopwatch.png" alt="" style="width:18px;height:18px"></button>`:''}
 let rest=null,ac=null;
 function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
 function beep(){try{vibrate();if(!ac)return;[0,.3,.6].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.25,ac.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d+.25);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.26)})}catch(e){}}
@@ -960,7 +963,7 @@ function chart(p){if(p.length<2)return '<div class="empty">Ab zwei Trainings ers
   <path d="${d}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round"/>${p.map(x=>`<circle cx="${X(x.t)}" cy="${Y(x.v)}" r="3" fill="var(--red)"/>`).join('')}
   <text x="${P}" y="${H-4}" font-size="11" fill="var(--mute)">${new Date(t0).toLocaleDateString('de-DE')}</text><text x="${W-10}" y="${H-4}" font-size="11" fill="var(--mute)" text-anchor="end">${new Date(p.at(-1).t).toLocaleDateString('de-DE')}</text></svg>`}
 function wDetail(w){return `${head(w.name)}<div class="mute sm" style="margin:-6px 0 12px">${dday(w.start)} · ${dur(w.end-w.start)} · ${vol(wVol(w))}</div>
-  ${(w.prs||[]).length?`<div class="card"><b class="pr">🏆 Persönliche Rekorde</b><div class="sm">${w.prs.map(esc).join('<br>')}</div></div>`:''}
+  ${(w.prs||[]).length?`<div class="card"><b class="pr"><img class="ic" src="img/ic/trophy.png" alt="" style="width:20px;height:20px"> Persönliche Rekorde</b><div class="sm">${w.prs.map(esc).join('<br>')}</div></div>`:''}
   ${w.exercises.map(e=>{const ex=EX(e.exId);let n=0;return `<div class="card"><h3 data-act="exInfo" data-id="${ex.id}" style="cursor:pointer">${esc(ex.n)}</h3>${e.note?`<div class="sm mute">${esc(e.note)}</div>`:''}<div class="sm" style="margin-top:6px">${e.sets.map(s=>`<span class="chip" style="margin:2px">${s.t==='N'?++n:s.t} · ${pvTxt(s,ex.ty)}</span>`).join('')}</div></div>`}).join('')}
   <div class="row"><button class="grow" data-act="repeatW" data-id="${w.id}">Wiederholen</button><button class="grow" data-act="w2routine" data-id="${w.id}">Als Routine speichern</button></div>
   <button class="danger" style="width:100%;margin-top:8px" data-act="delW" data-id="${w.id}">Training löschen</button>`}
@@ -971,10 +974,10 @@ function finishNow(){
     if(ex.ty==='w'){if(nw.kg>old.kg)w.prs.push(`${ex.n}: ${fmt(nw.kg)} kg Max.`);if(nw.e1>old.e1+.01)w.prs.push(`${ex.n}: 1RM ≈ ${fmt(nw.e1,1)} kg`)}
     else if(ex.ty==='r'&&nw.reps>old.reps)w.prs.push(`${ex.n}: ${nw.reps} Wdh.`)}
   S.workouts.push(w);S.active=null;rest=null;drawRest();save();view='home';render();
-  openSheet(()=>`<div style="text-align:center;padding:10px 0"><div style="font-size:48px">🐘</div><h1>Törööö!</h1><p class="mute">${esc(w.name)}</p></div>
+  openSheet(()=>`<div style="text-align:center;padding:10px 0"><div><img class="ic" src="img/ic/fant-cheer.png" alt="" style="width:110px;height:110px"></div><h1>Törööö!</h1><p class="mute">${esc(w.name)}</p></div>
   <div class="stats"><div class="stat"><b>${dur(w.end-w.start)}</b><span>Dauer</span></div><div class="stat"><b>${vol(wVol(w))}</b><span>Volumen</span></div><div class="stat"><b>${wSets(w)}</b><span>Sätze</span></div></div>
   <div style="height:12px"></div>${bodyCard()}
-  ${w.prs.length?`<div class="card" style="margin-top:12px"><b class="pr">🏆 ${w.prs.length} neue Rekorde</b><div class="sm">${w.prs.map(esc).join('<br>')}</div></div>`:''}
+  ${w.prs.length?`<div class="card" style="margin-top:12px"><b class="pr"><img class="ic" src="img/ic/trophy.png" alt="" style="width:20px;height:20px"> ${w.prs.length} neue Rekorde</b><div class="sm">${w.prs.map(esc).join('<br>')}</div></div>`:''}
   <button class="pri" style="width:100%;margin-top:14px" data-act="closeSheet">Fertig</button>`)}
 
 const ACT={
@@ -1057,7 +1060,7 @@ const ACT={
   aiImport:()=>{let r;try{r=parseAI($('#aiAnswer').value)}catch(e){$('#aiAnswer').style.borderColor='var(--red)';info('Die Antwort konnte nicht gelesen werden. Kopier bitte Claudes kompletten Code-Block.');return}gen.plan=r.plan;gen.tip=r.tip;gen.src='ai';openSheet(planSheet)},
   genSave:()=>{const folder=PROF().name?'Plan '+PROF().name:'Mein Plan';const tag=new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
     for(const r of gen.plan)S.routines.push({id:uid(),name:r.name,folder:folder+' ('+tag+')',items:r.items.map(i=>({...i}))});
-    save();sheets=[];drawSheet();view='train';render();info(gen.plan.length+' Routinen gespeichert. Leg los! 💪')},
+    save();sheets=[];drawSheet();view='train';render();info(gen.plan.length+' Routinen gespeichert. Leg los!')},
   routineMenu:d=>{const r=S.routines.find(x=>x.id===d.id);openSheet(()=>`${head(r.name)}<button style="width:100%" data-act="editRoutine" data-id="${r.id}">Bearbeiten</button><button style="width:100%;margin-top:8px" data-act="shareRoutine" data-id="${r.id}">Teilen</button><button style="width:100%;margin-top:8px" data-act="dupRoutine" data-id="${r.id}">Duplizieren</button><button class="danger" style="width:100%;margin-top:8px" data-act="delRoutine" data-id="${r.id}">Löschen</button>`)},
   dupRoutine:d=>{const r=S.routines.find(x=>x.id===d.id);S.routines.push({...JSON.parse(JSON.stringify(r)),id:uid(),name:r.name+' (Kopie)'});save();sheets=[];drawSheet();render()},
   delRoutine:d=>ask('Routine löschen?','Löschen',()=>{S.routines=S.routines.filter(r=>r.id!==d.id);save();sheets=[];drawSheet()}),
