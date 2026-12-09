@@ -128,6 +128,17 @@ tr.done .ck{background:var(--grn);color:#fff}
 .lg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
 
 .pr{color:var(--yel);font-weight:700}
+.ci-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ci-grid .ph{aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:var(--card2);position:relative;cursor:pointer}
+.ci-grid .ph img,.cmp img,.ci-big{width:100%;height:100%;object-fit:cover;display:block}
+.ci-grid .ph span{position:absolute;left:0;right:0;bottom:0;padding:14px 6px 5px;font-size:11px;color:#fff;background:linear-gradient(transparent,#000b);line-height:1.25}
+.ci-grid .ph .noimg{display:grid;place-items:center;height:100%;font-size:28px}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:8px}.cmp>div{aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:var(--card2)}
+.ci-big{border-radius:12px;max-height:70vh;object-fit:contain;background:#000}
+.ciprev{aspect-ratio:3/4;max-width:220px;margin:10px auto;border-radius:12px;overflow:hidden;background:var(--card2);display:grid;place-items:center;color:var(--mute);font-size:14px;text-align:center}
+.ciprev img{width:100%;height:100%;object-fit:cover}
+.due{display:flex;gap:12px;align-items:center;border:2px dashed color-mix(in srgb,var(--red) 60%,transparent);background:color-mix(in srgb,var(--red) 8%,var(--card))}
+
 .tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:12px 0}
 .tile{display:flex;align-items:center;gap:10px;justify-content:flex-start;background:var(--card);min-height:56px;font-size:15px}
 .tile span{font-size:20px}
@@ -633,11 +644,44 @@ function measSheet(){const ms=(S.measures||[]).slice().sort((a,b)=>b.t-a.t),pts=
   <div class="seg" style="flex-wrap:wrap">${MFIELDS.map(([k,l])=>`<button class="${k===mField?'on':''}" data-act="mField" data-k="${k}">${l}</button>`).join('')}</div>
   <div class="card chart">${pts.length?`<b>${f[1]}: ${fmt(pts.at(-1).v,1)} ${f[2]}</b>`:''}${chart(pts)}</div>
   <div class="list">${ms.map(x=>`<div class="it" style="cursor:default"><div class="grow">${dday(x.t)}<small>${MFIELDS.filter(([k])=>x[k]).map(([k,l,u])=>`${l} ${fmt(x[k],1)} ${u}`).join(' · ')}</small></div><button class="ghost danger" data-act="delMeas" data-id="${x.id}" aria-label="Löschen">✕</button></div>`).join('')}</div>`}
+
+/* ---------- Fortschritt: wöchentlicher Check-in mit Foto ---------- */
+const idb=(()=>{let dbp;const open=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('hantelfant',1);r.onupgradeneeded=()=>r.result.createObjectStore('photos');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const tx=(m,f)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction('photos',m),q=f(t.objectStore('photos'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+  return{put:(k,v)=>tx('readwrite',s=>s.put(v,k)),get:k=>tx('readonly',s=>s.get(k)),del:k=>tx('readwrite',s=>s.delete(k))}})();
+const purl={};
+function hydratePhotos(){document.querySelectorAll('img[data-photo]:not([src])').forEach(el=>{const id=el.dataset.photo;
+  if(purl[id]){el.src=purl[id];return}idb.get(id).then(b=>{if(b){purl[id]=URL.createObjectURL(b);el.src=purl[id]}else el.replaceWith(Object.assign(document.createElement('div'),{className:'noimg',textContent:'📷'}))}).catch(()=>{})})}
+function compressImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const M=1000,s=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');
+  c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(),'image/jpeg',.82)};im.onerror=rej;im.src=u})}
+const CI=()=>(S.checkins=S.checkins||[]);
+function ciDue(){const day=+(S.settings.ciDay||1),now=new Date(),wd=(now.getDay()+6)%7+1;if(wd<day)return false;return !CI().some(c=>c.t>=weekStart())}
+function lastKg(){const m=(S.measures||[]).filter(x=>x.kg).sort((a,b)=>b.t-a.t)[0];return m?m.kg:''}
+let ciNew=null;
+function ciSheet(){return `${head('Wöchentlicher Check-in')}<p class="sm mute" style="margin-top:0">Immer gleich fotografieren: gleiches Licht, gleiche Pose, gleicher Abstand – dann sieht man den Fortschritt am besten.</p>
+  <label style="display:block;cursor:pointer"><input type="file" accept="image/*" data-f="ciFile" hidden><div class="ciprev" id="ciPrev">${ciNew&&ciNew.url?`<img src="${ciNew.url}" alt="Vorschau">`:'📸<br>Foto aufnehmen<br>oder auswählen'}</div></label>
+  <label class="lbl">Aktuelles Gewicht (kg)</label><input id="ciKg" inputmode="decimal" value="${esc(ciNew&&ciNew.kg!=null?ciNew.kg:fmt(lastKg(),1))}">
+  <label class="lbl">Notiz (optional)</label><input id="ciNote" placeholder="z. B. morgens nüchtern" value="${esc(ciNew&&ciNew.note||'')}">
+  <button class="pri" style="width:100%;margin-top:14px" data-act="saveCi">Check-in speichern</button>`}
+let cmpA=null,cmpB=null;
+function progressSheet(){const cs=CI().slice().sort((a,b)=>a.t-b.t),ph=cs.filter(c=>c.photo),pts=(S.measures||[]).filter(x=>x.kg).sort((a,b)=>a.t-b.t).map(x=>({t:x.t,v:x.kg}));
+  const A=ph.find(c=>c.id===cmpA)||ph[0],B=ph.find(c=>c.id===cmpB)||ph.at(-1);
+  const opt=sel=>ph.map(c=>`<option value="${c.id}" ${c.id===sel.id?'selected':''}>${dday(c.t)}${c.kg?' · '+fmt(c.kg,1)+' kg':''}</option>`).join('');
+  let diff='';if(A&&B&&A!==B){const wk=Math.round((B.t-A.t)/(7*DAY)),d=(B.kg||0)-(A.kg||0);diff=`<div class="sm" style="text-align:center;margin-top:6px">${wk} Woche${wk===1?'':'n'} Unterschied${A.kg&&B.kg?` · <b style="color:${d<=0?'var(--grn)':'var(--yel)'}">${d>0?'+':''}${fmt(d,1)} kg</b>`:''}</div>`}
+  return `${head('Fortschritt')}<button class="pri" style="width:100%" data-act="openCi">📸 Neuer Check-in</button>
+  ${ph.length>=2?`<div class="card" style="margin-top:12px"><b>Vorher / Nachher</b><div class="filters"><select data-f="cmpA">${opt(A)}</select><select data-f="cmpB">${opt(B)}</select></div>
+    <div class="cmp"><div><img data-photo="${A.id}" alt="Vorher"></div><div><img data-photo="${B.id}" alt="Nachher"></div></div>${diff}</div>`:''}
+  <div class="card chart" style="margin-top:12px">${pts.length?`<b>Gewicht: ${fmt(pts.at(-1).v,1)} kg</b>${pts.length>1?` <span class="sm mute">(${pts.at(-1).v-pts[0].v>0?'+':''}${fmt(pts.at(-1).v-pts[0].v,1)} kg seit ${new Date(pts[0].t).toLocaleDateString('de-DE')})</span>`:''}`:''}${chart(pts)}</div>
+  <div class="sec">${cs.length} Check-ins</div>
+  <div class="ci-grid">${cs.slice().reverse().map(c=>`<div class="ph" data-act="ciView" data-id="${c.id}">${c.photo?`<img data-photo="${c.id}" alt="">`:'<div class="noimg">⚖️</div>'}<span>${new Date(c.t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'})}${c.kg?'<br>'+fmt(c.kg,1)+' kg':''}</span></div>`).join('')||'<div class="empty" style="grid-column:1/-1">Noch keine Check-ins. Mach jede Woche ein Foto und trag dein Gewicht ein.</div>'}</div>
+  <p class="sm mute">Fotos bleiben nur auf diesem Handy und sind nicht im Backup enthalten.</p>`}
+function ciView(c){return `${head(dday(c.t))}${c.photo?`<img class="ci-big" data-photo="${c.id}" alt="Fortschrittsfoto">`:''}<div class="stats" style="grid-template-columns:1fr;margin-top:10px"><div class="stat"><b>${c.kg?fmt(c.kg,1)+' kg':'–'}</b><span>${esc(c.note||'Gewicht')}</span></div></div>
+  <button class="danger" style="width:100%;margin-top:10px" data-act="delCi" data-id="${c.id}">Check-in löschen</button>`}
 /* ---------- Sheets ---------- */
 let sheets=[];
 function openSheet(fn){sheets.push(fn);drawSheet()}
 function closeSheet(){sheets.pop();drawSheet();if(!sheets.length)render()}
-function drawSheet(){const el=$('#sheet');if(!sheets.length){el.hidden=true;return}$('#sheetCard').innerHTML=sheets.at(-1)();el.hidden=false}
+function drawSheet(){const el=$('#sheet');if(!sheets.length){el.hidden=true;return}$('#sheetCard').innerHTML=sheets.at(-1)();el.hidden=false;hydratePhotos()}
 let askCb=null;
 function ask(msg,ok,cb){askCb=cb;openSheet(()=>`<h3 style="margin:6px 0 16px">${esc(msg)}</h3><div class="row"><button class="grow" data-act="closeSheet">Abbrechen</button><button class="grow pri" data-act="askOk">${esc(ok)}</button></div>`)}
 const head=(t,extra='')=>`<div class="sh-head"><h2>${esc(t)}</h2>${extra}<button class="ghost" data-act="closeSheet" aria-label="Schließen">✕</button></div>`;
@@ -690,6 +734,7 @@ VIEWS.home=()=>{$('#title').textContent='Hantelfant';
   return `<div class="mute sm" style="margin:-4px 0 12px">${new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</div>
   ${A?`<div class="card live" data-act="go" data-v="train"><div class="grow"><b>Workout läuft</b><div class="sm">${esc(A.name)} · ${actSummary()}</div></div><span class="clock" id="wtime">${clock((Date.now()-A.start)/1000)}</span></div>`
      :`<button class="pri" style="width:100%;min-height:56px;font-size:18px;margin-bottom:12px" data-act="go" data-v="train">Training starten</button>`}
+  ${ciDue()?`<div class="card due" data-act="openCi" style="cursor:pointer"><span style="font-size:30px">📸</span><div class="grow"><b>Wöchentlicher Check-in</b><div class="sm mute">Foto und Gewicht für diese Woche fehlen noch</div></div><span class="mute">›</span></div>`:''}
   <div class="stats"><div class="stat"><b>${ws.length}</b><span>Trainings diese Woche</span></div><div class="stat"><b>${sets}</b><span>Sätze</span></div><div class="stat"><b>${vol(v)}</b><span>Volumen</span></div></div>
   <div style="height:12px"></div>${bodyCard()}
   <div class="sec">Letztes Training</div>${last?lastCard(last):'<div class="card empty">Hier erscheint dein letztes Training.<br><span class="sm">Tipp: Unter Profil kannst du deine Daten aus Hevy übernehmen.</span></div>'}`};
@@ -727,9 +772,10 @@ VIEWS.settings=()=>{$('#title').textContent='Profil';const st=S.settings;
   return `<div class="stats"><div class="stat"><b>${tot}</b><span>Trainings</span></div><div class="stat"><b>🔥 ${si.weeks} Wo.</b><span>Serie</span></div><div class="stat"><b>${vol(tv)}</b><span>bewegt gesamt</span></div></div>
   <div class="card" style="margin-top:12px"><div class="row"><b class="grow">${wkMetric==='dur'?dur(wk.reduce((a,w)=>a+w.end-w.start,0)):wkMetric==='vol'?vol(wk.reduce((a,w)=>a+wVol(w),0)):wk.reduce((a,w)=>a+wReps(w),0)+' Wdh.'} diese Woche</b><span class="mute sm">letzte 12 Wochen</span></div>
   ${weekBars()}<div class="seg">${[['dur','Dauer'],['vol','Volumen'],['reps','Wiederholungen']].map(([k,l])=>`<button class="${wkMetric===k?'on':''}" data-act="wkMetric" data-k="${k}">${l}</button>`).join('')}</div></div>
-  <div class="tiles"><button class="tile" data-act="openStats"><span>📊</span>Statistiken</button><button class="tile" data-act="go" data-v="exercises"><span>🏋️</span>Übungen</button><button class="tile" data-act="openMeas"><span>📏</span>Messungen</button><button class="tile" data-act="openCal"><span>📅</span>Kalender</button></div>
+  <div class="tiles"><button class="tile" data-act="openStats"><span>📊</span>Statistiken</button><button class="tile" data-act="openProgress"><span>📸</span>Fortschritt</button><button class="tile" data-act="openMeas"><span>📏</span>Messungen</button><button class="tile" data-act="openCal"><span>📅</span>Kalender</button></div>
   <div class="sec">Einstellungen</div><div class="card">
   <label class="lbl">Figur für die Muskelkarte</label><select data-f="sex"><option value="m" ${st.sex!=='w'?'selected':''}>Mann</option><option value="w" ${st.sex==='w'?'selected':''}>Frau</option></select>
+  <label class="lbl">Tag für den wöchentlichen Check-in</label><select data-f="ciDay">${['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'].map((d,i)=>`<option value="${i+1}" ${+(st.ciDay||1)===i+1?'selected':''}>${d}</option>`).join('')}</select>
   <label class="lbl">Standard-Pause (Sekunden)</label><input data-f="setting" data-k="rest" inputmode="numeric" value="${st.rest}">
   <label class="lbl">Steigerung Langhantel / Plate-Loaded / Multipresse (kg)</label><input data-f="setting" data-k="incBar" inputmode="decimal" value="${fmt(st.incBar)}">
   <label class="lbl">Steigerung Kurzhantel / Kettlebell (kg)</label><input data-f="setting" data-k="incDb" inputmode="decimal" value="${fmt(st.incDb)}">
@@ -870,6 +916,13 @@ const ACT={
   saveMeas:()=>{const x={id:uid(),t:Date.now()};let any=0;for(const[k]of MFIELDS){const v=num($('#m_'+k).value);if(v){x[k]=v;any=1}}if(!any)return;(S.measures=S.measures||[]).push(x);save();drawSheet()},
   delMeas:d=>{S.measures=(S.measures||[]).filter(x=>x.id!==d.id);save();drawSheet()},
   toggleFolder:d=>{S.settings.closed=S.settings.closed||{};S.settings.closed[d.f]=!S.settings.closed[d.f];save();render()},
+  openCi:()=>{ciNew={};openSheet(ciSheet)},
+  openProgress:()=>{cmpA=cmpB=null;openSheet(progressSheet)},
+  saveCi:async()=>{const kg=num($('#ciKg').value),note=$('#ciNote').value.trim(),b=ciNew&&ciNew.blob;if(!kg&&!b){$('#ciKg').style.borderColor='var(--red)';return}
+    const id='ci_'+uid(),t=Date.now();if(b){try{await idb.put(id,b);purl[id]=ciNew.url}catch(e){info('Foto konnte nicht gespeichert werden (Speicher voll?).');return}}
+    CI().push({id,t,kg:kg||null,photo:!!b,note});if(kg)(S.measures=S.measures||[]).push({id:uid(),t,kg,ci:id});ciNew=null;save();sheets=[];openSheet(progressSheet)},
+  ciView:d=>{const c=CI().find(x=>x.id===d.id);if(c)openSheet(()=>ciView(c))},
+  delCi:d=>ask('Diesen Check-in samt Foto löschen?','Löschen',()=>{S.checkins=CI().filter(x=>x.id!==d.id);S.measures=(S.measures||[]).filter(x=>x.ci!==d.id);idb.del(d.id).catch(()=>{});save();sheets.pop();drawSheet()}),
   routineMenu:d=>{const r=S.routines.find(x=>x.id===d.id);openSheet(()=>`${head(r.name)}<button style="width:100%" data-act="editRoutine" data-id="${r.id}">Bearbeiten</button><button style="width:100%;margin-top:8px" data-act="shareRoutine" data-id="${r.id}">Teilen</button><button style="width:100%;margin-top:8px" data-act="dupRoutine" data-id="${r.id}">Duplizieren</button><button class="danger" style="width:100%;margin-top:8px" data-act="delRoutine" data-id="${r.id}">Löschen</button>`)},
   dupRoutine:d=>{const r=S.routines.find(x=>x.id===d.id);S.routines.push({...JSON.parse(JSON.stringify(r)),id:uid(),name:r.name+' (Kopie)'});save();sheets=[];drawSheet();render()},
   delRoutine:d=>ask('Routine löschen?','Löschen',()=>{S.routines=S.routines.filter(r=>r.id!==d.id);save();sheets=[];drawSheet()}),
@@ -909,6 +962,11 @@ document.addEventListener('input',e=>{const el=e.target,d=el.dataset,v=el.value;
     case'setting':S.settings[d.k]=num(v)||DEF[d.k];save();break}});
 document.addEventListener('change',e=>{const el=e.target,d=el.dataset,v=el.value;
   if(d.f==='sex'){S.settings.sex=v;save();return}
+  if(d.f==='ciDay'){S.settings.ciDay=+v;save();return}
+  if(d.f==='cmpA'){cmpA=v;drawSheet();return}
+  if(d.f==='cmpB'){cmpB=v;drawSheet();return}
+  if(d.f==='ciFile'&&el.files[0]){const f=el.files[0];el.value='';ciNew=ciNew||{};ciNew.kg=$('#ciKg')?.value;ciNew.note=$('#ciNote')?.value;
+    compressImg(f).then(b=>{if($('#ciKg')){ciNew.kg=$('#ciKg').value;ciNew.note=$('#ciNote').value}if(ciNew.url)URL.revokeObjectURL(ciNew.url);ciNew.blob=b;ciNew.url=URL.createObjectURL(b);drawSheet()}).catch(()=>info('Das Foto konnte nicht gelesen werden.'));return}
   if(d.f==='exe'){exe=v;$('#exList').innerHTML=exList()}
   else if(d.f==='exm'){exm=v;$('#exList').innerHTML=exList()}
   else if(d.f==='pe'){pick.e=v;$('#pickList').innerHTML=pickList()}
