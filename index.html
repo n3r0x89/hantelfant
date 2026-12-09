@@ -1380,7 +1380,7 @@ function importHevy(t){
 if(S.custom.some(x=>x.m==='Sonstiges')&&!MUSCLES.includes('Sonstiges'))MUSCLES.push('Sonstiges');
 
 /* ---------- Konto & Cloud-Sync (Supabase) ---------- */
-const CLOUD={url:'',key:''};
+const CLOUD={url:'https://lewiuwealwiyhfjqacep.supabase.co',key:'sb_publishable_Dln3pqedRi9RCxMtnveZDg_kEEAUsko'};
 const CLOUD_ON=()=>!!(CLOUD.url&&CLOUD.key);
 const SYNCK='hantelfant.sync';
 var SM=(()=>{try{return JSON.parse(localStorage.getItem(SYNCK))||{}}catch(e){return{}}})();
