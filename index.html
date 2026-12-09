@@ -951,7 +951,7 @@ async function recapCanvas(){const ws0=S.workouts.filter(w=>w.start>=weekStart()
   const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   const F=(s,w=700)=>`${w} ${s}px "Barlow Condensed", Barlow, system-ui, sans-serif`;
   x.fillStyle='#0d0f12';x.fillRect(0,0,W,H);x.fillStyle='#e2312b';x.fillRect(0,0,W,210);
-  try{const fant=await loadImg('img/hantelfant-btn.png');x.drawImage(fant,50,25,150,158)}catch(e){}
+  let fant=null;try{fant=await loadImg('img/hantelfant-btn.png');x.drawImage(fant,50,25,150,158)}catch(e){}
   x.fillStyle='#fff';x.font=F(68);x.fillText('Meine Trainingswoche',230,108);x.font=F(40,600);
   const d1=new Date(a),d2=new Date(b-DAY);x.fillText(`${d1.toLocaleDateString('de-DE',{day:'numeric',month:'long'})} – ${d2.toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'})}`,232,165);
   const st=[[ws.length,'Trainings'],[dur(ws.reduce((s,w)=>s+w.end-w.start,0)),'Trainingszeit'],[vol(ws.reduce((s,w)=>s+wVol(w),0)),'Volumen'],[ws.reduce((s,w)=>s+wSets(w),0),'Sätze']];
@@ -964,7 +964,7 @@ async function recapCanvas(){const ws0=S.workouts.filter(w=>w.start>=weekStart()
   x.fillStyle='#fff';x.font=F(40);x.fillText('Top-Übungen',60,1105);x.font=F(34,600);
   top.forEach(([id,n],i)=>{x.fillStyle='#e2312b';x.fillText(`${i+1}.`,60,1160+i*50);x.fillStyle='#f1f1ee';x.fillText(`${EX(id).n} · ${n} Sätze`,105,1160+i*50)});
   if(prs){try{x.drawImage(await loadImg('img/ic/trophy.png'),800,1085,90,90)}catch(e){}x.fillStyle='#f0b400';x.font=F(60);x.fillText(String(prs),900,1150);x.font=F(28,600);x.fillText(prs===1?'Rekord':'Rekorde',900,1185)}
-  x.fillStyle='#9a9ea6';x.font=F(30,600);x.textAlign='right';x.fillText('Hantelfant 🐘',W-40,H-30);x.textAlign='left';
+  x.fillStyle='#9a9ea6';x.font=F(30,600);x.textAlign='right';x.fillText('Hantelfant',W-84,H-30);x.textAlign='left';if(fant)x.drawImage(fant,W-76,H-66,38,40);
   return{c,last}}
 let recapBlob=null,recapUrl=null;
 async function openRecap(){openSheet(()=>`${head('Wochenrückblick')}<div class="empty">Bild wird erstellt …</div>`);
