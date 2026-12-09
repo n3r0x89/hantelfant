@@ -992,7 +992,11 @@ function drawRest(){const el=$('#rest');if(!rest){el.hidden=true;return}const le
 setInterval(()=>{if(S.active){const t=$('#wtime');if(t)t.textContent=clock((Date.now()-S.active.start)/1000)}if(rest)drawRest()},1000);
 
 /* ---------- Aktionen ---------- */
-const newAE=(exId,o={})=>{const ex=EX(exId),n=o.sets||3;return{exId,rmin:o.rmin||(ex.ty==='w'?8:10),rmax:o.rmax||(ex.ty==='w'?12:15),rest:o.rest||S.settings.rest,note:'',sets:[...Array(n)].map(()=>({t:'N',kg:'',reps:'',sec:'',min:'',km:'',done:false}))}};
+const newAE=(exId,o={})=>{const ex=EX(exId),n=o.sets||3,L=lastSession(exId),prev=L?L.e.sets:[],nw=prev.filter(s=>s.t!=='W');
+  const f=v=>v?fmt(v,2):'';let k=0;
+  const sets=[...Array(n)].map((_,j)=>{const p=prev[j]&&prev.length>=n?prev[j]:(nw[k++]||nw.at(-1));
+    return p?{t:prev.length>=n&&prev[j]?prev[j].t:'N',kg:f(p.kg),reps:p.reps?String(p.reps):'',sec:p.sec?String(p.sec):'',min:f(p.min),km:f(p.km),done:false}:{t:'N',kg:'',reps:'',sec:'',min:'',km:'',done:false}});
+  return{exId,rmin:o.rmin||(ex.ty==='w'?8:10),rmax:o.rmax||(ex.ty==='w'?12:15),rest:o.rest||S.settings.rest,note:L&&L.e.note||'',sets}};
 function startW(name,items,rid){
   if(S.active){ask('Es läuft schon ein Training. Verwerfen und neu starten?','Neu starten',()=>{S.active=null;startW(name,items,rid)});return}
   const h=new Date().getHours();
