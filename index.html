@@ -853,7 +853,7 @@ function achData(){const ws=S.workouts,n=ws.length,V=ws.reduce((a,w)=>a+wVol(w),
 function achCheck(){const A=S.ach=S.ach||{},neu=[];const first=!S.achInit;
   for(const a of achData())if(a[5]>=a[6]&&!A[a[0]]){A[a[0]]=Date.now();if(!first)neu.push(a)}
   if(first)S.achInit=1;if(neu.length||first)save();return neu}
-const BADGES=new Set(''.split(',').filter(Boolean));
+const BADGES=new Set('t1,t10,t25,t50,t100,s4,s12,s26,s52,v6,v60,v300,v1000,bench,squat,dead,pr10,pr50,sets1k,var50,cardio10,long,early,night,weekend,ci1,ci12,kg5,plan,meas'.split(',').filter(Boolean));
 function badgeImg(a){return BADGES.has(a[0])?`<img src="img/badge/${a[0]}.png" alt="" class="full">`:`<img src="img/ic/${a[3]}.png" alt="">`}
 function badge(a,act=true){const A=S.ach||{},ok=!!A[a[0]],pct=Math.min(100,a[5]/a[6]*100);
   return `<div class="bdg ${ok?'':'lock'}" ${act?`data-act="achView" data-id="${a[0]}"`:''} style="--tier:${ok?TIER[a[4]]:'var(--line)'}"><div class="rg">${badgeImg(a)}</div><b>${esc(a[1])}</b>${ok?`<small>${new Date(A[a[0]]).toLocaleDateString('de-DE')}</small>`:a[6]>1?`<div class="pbar"><i style="width:${pct}%"></i></div>`:''}</div>`}
