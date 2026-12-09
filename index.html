@@ -128,6 +128,15 @@ tr.done .ck{background:var(--grn);color:#fff}
 .lg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
 
 .pr{color:var(--yel);font-weight:700}
+.badges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bdg{background:var(--card);border-radius:14px;padding:10px 6px;text-align:center;cursor:pointer;position:relative}
+.bdg .rg{width:64px;height:64px;margin:0 auto 6px;border-radius:50%;display:grid;place-items:center;background:var(--card2);box-shadow:inset 0 0 0 3px var(--tier,#8a8f98)}
+.bdg .rg img{width:44px;height:44px;object-fit:contain}.bdg .rg:has(.full){background:none;box-shadow:none}.bdg .rg img.full{width:100%;height:100%}
+.bdg b{display:block;font-size:13px;line-height:1.2}.bdg small{display:block;font-size:11px;color:var(--mute);margin-top:2px}
+.bdg.lock .rg img{filter:grayscale(1);opacity:.35}.bdg.lock b{color:var(--mute)}
+.pbar{height:5px;border-radius:3px;background:var(--card2);margin-top:5px;overflow:hidden}.pbar i{display:block;height:100%;background:var(--red)}
+.tile.wide{grid-column:1/-1;justify-content:space-between}
+
 .ic{display:inline-block;vertical-align:-4px;object-fit:contain}
 .tile .ic{width:30px!important;height:30px!important}
 
@@ -798,6 +807,66 @@ function claudeSheet(){return `${head('Plan mit Claude')}<p class="sm mute" styl
   <div class="card"><b>1. Prompt kopieren</b><p class="sm mute">Enthält dein Profil, deinen Wunsch und alle Übungen der App.</p><button class="pri" style="width:100%" data-act="copyAiPrompt">Prompt kopieren</button><textarea readonly id="aiPrompt" style="margin-top:8px;min-height:70px;font-size:12px">${esc(aiPrompt())}</textarea></div>
   <div class="card"><b>2. In Claude einfügen</b><p class="sm mute">Claude-App öffnen, neuen Chat starten, Prompt einfügen und absenden.</p><a href="https://claude.ai/new" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:var(--card2);color:var(--ink);font-weight:600;text-decoration:none">Claude öffnen ↗</a></div>
   <div class="card"><b>3. Antwort hier einfügen</b><p class="sm mute">Claudes Antwort (den Code-Block) kopieren und hier einfügen.</p><textarea id="aiAnswer" placeholder='{"tip": … "routines": …}'></textarea><button class="pri" style="width:100%;margin-top:8px" data-act="aiImport">Plan übernehmen</button></div>`}
+
+/* ---------- Erfolge ---------- */
+const TIER={b:'#c07a45',s:'#b8bec7',g:'#e2b53a',p:'#e2312b'};
+const BIG=['bankdru-cken','kniebeugen','kreuzheben'];
+function achData(){const ws=S.workouts,n=ws.length,V=ws.reduce((a,w)=>a+wVol(w),0)/1000,si=streakInfo(),bw=+lastKg()||0,cis=CI();
+  const maxKg=id=>{let m=0;for(const w of ws)for(const e of w.exercises)if(e.exId===id)for(const s of e.sets)if(s.t!=='W'&&s.kg>m)m=s.kg;return m};
+  const kgs=(S.measures||[]).filter(x=>x.kg).sort((a,b)=>a.t-b.t),wdiff=kgs.length>1?Math.abs(kgs.at(-1).kg-kgs[0].kg):0;
+  const prs=ws.reduce((a,w)=>a+(w.prs||[]).length,0),sets=ws.reduce((a,w)=>a+wSets(w),0);
+  const hr=w=>new Date(w.start).getHours(),wd=w=>new Date(w.start).getDay();
+  const exs=new Set();let cardio=0;for(const w of ws)for(const e of w.exercises){exs.add(e.exId);if(EX(e.exId).ty==='c')cardio++}
+  const longest=Math.max(0,...ws.map(w=>(w.end-w.start)/6e4));
+  // [id, Titel, Beschreibung, Icon, Stufe, aktueller Wert, Ziel, Einheit]
+  return [
+   ['t1','Erster Schritt','Dein erstes Training abgeschlossen','fant-cheer','b',n,1,''],
+   ['t10','Dranbleiber','10 Trainings abgeschlossen','trophy','b',n,10,' Trainings'],
+   ['t25','Gewohnheitstier','25 Trainings abgeschlossen','trophy','s',n,25,' Trainings'],
+   ['t50','Halbe Hundert','50 Trainings abgeschlossen','trophy','g',n,50,' Trainings'],
+   ['t100','Hantel-Hundert','100 Trainings abgeschlossen','trophy','p',n,100,' Trainings'],
+   ['s4','Ein Monat am Stück','4 Wochen in Folge trainiert','flame','b',si.weeks,4,' Wochen'],
+   ['s12','Vierteljahr','12 Wochen in Folge trainiert','flame','s',si.weeks,12,' Wochen'],
+   ['s26','Halbjahres-Held','26 Wochen in Folge trainiert','flame','g',si.weeks,26,' Wochen'],
+   ['s52','Ein ganzes Jahr','52 Wochen in Folge trainiert','flame','p',si.weeks,52,' Wochen'],
+   ['v6','Elefantenstark','6 Tonnen bewegt – so viel wiegt ein Elefant','fant-cheer','b',V,6,' t'],
+   ['v60','Elefantenherde','60 Tonnen bewegt – eine Herde aus 10 Elefanten','fant-cheer','s',V,60,' t'],
+   ['v300','Schwertransport','300 Tonnen bewegt','fant-cheer','g',V,300,' t'],
+   ['v1000','Tausend Tonnen','1.000 Tonnen bewegt','fant-cheer','p',V,1000,' t'],
+   ['bench','Bank = Körpergewicht','Bankdrücken mit deinem Körpergewicht','biceps','s',bw?maxKg('bankdru-cken')/bw*100:0,100,' %'],
+   ['squat','Starke Beine','Kniebeugen mit dem 1,5-fachen Körpergewicht','biceps','g',bw?maxKg('kniebeugen')/bw*100:0,150,' %'],
+   ['dead','Doppeltes Gewicht','Kreuzheben mit dem 2-fachen Körpergewicht','biceps','p',bw?maxKg('kreuzheben')/bw*100:0,200,' %'],
+   ['pr10','Rekordjäger','10 persönliche Rekorde aufgestellt','trophy','s',prs,10,' Rekorde'],
+   ['pr50','Rekordmaschine','50 persönliche Rekorde aufgestellt','trophy','g',prs,50,' Rekorde'],
+   ['sets1k','Tausend Sätze','1.000 Sätze geschafft','stats','g',sets,1000,' Sätze'],
+   ['var50','Allrounder','50 verschiedene Übungen trainiert','dice','s',exs.size,50,' Übungen'],
+   ['cardio10','Ausdauer-Ass','10 Cardio-Einheiten absolviert','stopwatch','s',cardio,10,' Einheiten'],
+   ['long','Marathon-Einheit','Ein Training länger als 2 Stunden','stopwatch','b',longest,120,' min'],
+   ['early','Frühaufsteher','Ein Training vor 7 Uhr begonnen','calendar','b',ws.some(w=>hr(w)<7)?1:0,1,''],
+   ['night','Nachteule','Ein Training nach 21 Uhr begonnen','moon','b',ws.some(w=>hr(w)>=21)?1:0,1,''],
+   ['weekend','Wochenend-Krieger','10 Trainings am Wochenende','calendar','s',ws.filter(w=>wd(w)===0||wd(w)===6).length,10,' Trainings'],
+   ['ci1','Erster Check-in','Erstes Fortschrittsfoto gemacht','camera','b',cis.length,1,''],
+   ['ci12','Dokumentar','12 wöchentliche Check-ins','beforeafter','g',cis.length,12,' Check-ins'],
+   ['kg5','Verwandlung','5 kg Körpergewicht verändert','scale','g',wdiff,5,' kg'],
+   ['plan','Planer','Einen Trainingsplan erstellen lassen','fant-plan','b',S.routines.some(r=>/^(Plan |Mein Plan)/.test(r.folder||''))?1:0,1,''],
+   ['meas','Vermessen','10 Messungen eingetragen','tape','b',(S.measures||[]).length,10,' Messungen']]}
+function achCheck(){const A=S.ach=S.ach||{},neu=[];const first=!S.achInit;
+  for(const a of achData())if(a[5]>=a[6]&&!A[a[0]]){A[a[0]]=Date.now();if(!first)neu.push(a)}
+  if(first)S.achInit=1;if(neu.length||first)save();return neu}
+const BADGES=new Set(''.split(',').filter(Boolean));
+function badgeImg(a){return BADGES.has(a[0])?`<img src="img/badge/${a[0]}.png" alt="" class="full">`:`<img src="img/ic/${a[3]}.png" alt="">`}
+function badge(a,act=true){const A=S.ach||{},ok=!!A[a[0]],pct=Math.min(100,a[5]/a[6]*100);
+  return `<div class="bdg ${ok?'':'lock'}" ${act?`data-act="achView" data-id="${a[0]}"`:''} style="--tier:${ok?TIER[a[4]]:'var(--line)'}"><div class="rg">${badgeImg(a)}</div><b>${esc(a[1])}</b>${ok?`<small>${new Date(A[a[0]]).toLocaleDateString('de-DE')}</small>`:a[6]>1?`<div class="pbar"><i style="width:${pct}%"></i></div>`:''}</div>`}
+function achToast(neu){if(neu.length)openSheet(()=>`${head('Neuer Erfolg!')}<div class="badges">${neu.map(x=>badge(x,false)).join('')}</div><button class="pri" style="width:100%;margin-top:12px" data-act="closeSheet">Klasse!</button>`)}
+function achSheet(){const L=achData(),A=S.ach||{},got=L.filter(a=>A[a[0]]).length;
+  return `${head('Erfolge')}<div class="card row"><img src="img/ic/trophy.png" alt="" style="width:54px"><div class="grow"><b style="font-size:22px">${got} von ${L.length}</b><div class="pbar" style="height:8px"><i style="width:${got/L.length*100}%"></i></div></div></div>
+  <div class="sec">Freigeschaltet</div><div class="badges">${L.filter(a=>A[a[0]]).map(a=>badge(a)).join('')||'<div class="empty" style="grid-column:1/-1">Noch keine – dein erstes Training bringt den ersten Erfolg!</div>'}</div>
+  <div class="sec">Noch offen</div><div class="badges">${L.filter(a=>!A[a[0]]).sort((x,y)=>y[5]/y[6]-x[5]/x[6]).map(a=>badge(a)).join('')}</div>`}
+function achView(id){const a=achData().find(x=>x[0]===id),A=S.ach||{},ok=!!A[id],f=v=>a[7]===' t'||a[7]===' kg'?fmt(v,1):fmt(Math.floor(v),0);
+  return `${head(a[1])}<div style="display:grid;place-items:center;margin:6px 0 10px"><div class="bdg ${ok?'':'lock'}" style="--tier:${ok?TIER[a[4]]:'var(--line)'};background:none"><div class="rg" style="width:120px;height:120px;box-shadow:inset 0 0 0 5px var(--tier)">${BADGES.has(id)?`<img src="img/badge/${id}.png" alt="" style="width:120px;height:120px">`:`<img src="img/ic/${a[3]}.png" alt="" style="width:84px;height:84px">`}</div></div></div>
+  <p style="text-align:center;margin:0 0 10px">${esc(a[2])}</p>
+  ${ok?`<p class="mute sm" style="text-align:center">Freigeschaltet am ${new Date(A[id]).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'})}</p>`
+    :a[6]>1?`<div class="card"><div class="row"><span class="grow">Fortschritt</span><b>${f(a[5])} / ${f(a[6])}${a[7]}</b></div><div class="pbar" style="height:8px"><i style="width:${Math.min(100,a[5]/a[6]*100)}%"></i></div>${/bench|squat|dead/.test(id)&&!lastKg()?'<p class="sm mute">Trag dein Körpergewicht ein (Profil oder Check-in), damit das gemessen werden kann.</p>':''}</div>`:'<p class="mute sm" style="text-align:center">Noch nicht geschafft.</p>'}`}
 /* ---------- Sheets ---------- */
 let sheets=[];
 function openSheet(fn){sheets.push(fn);drawSheet()}
@@ -896,7 +965,7 @@ VIEWS.settings=()=>{$('#title').textContent='Profil';const st=S.settings;
   <div class="stats"><div class="stat"><b>${tot}</b><span>Trainings</span></div><div class="stat"><b><img class="ic" src="img/ic/flame.png" alt="" style="width:24px;height:24px"> ${si.weeks} Wo.</b><span>Serie</span></div><div class="stat"><b>${vol(tv)}</b><span>bewegt gesamt</span></div></div>
   <div class="card" style="margin-top:12px"><div class="row"><b class="grow">${wkMetric==='dur'?dur(wk.reduce((a,w)=>a+w.end-w.start,0)):wkMetric==='vol'?vol(wk.reduce((a,w)=>a+wVol(w),0)):wk.reduce((a,w)=>a+wReps(w),0)+' Wdh.'} diese Woche</b><span class="mute sm">letzte 12 Wochen</span></div>
   ${weekBars()}<div class="seg">${[['dur','Dauer'],['vol','Volumen'],['reps','Wiederholungen']].map(([k,l])=>`<button class="${wkMetric===k?'on':''}" data-act="wkMetric" data-k="${k}">${l}</button>`).join('')}</div></div>
-  <div class="tiles"><button class="tile" data-act="openStats"><img class="ic" src="img/ic/stats.png" alt="" style="width:30px;height:30px">Statistiken</button><button class="tile" data-act="openProgress"><img class="ic" src="img/ic/beforeafter.png" alt="" style="width:30px;height:30px">Fortschritt</button><button class="tile" data-act="openMeas"><img class="ic" src="img/ic/tape.png" alt="" style="width:30px;height:30px">Messungen</button><button class="tile" data-act="openCal"><img class="ic" src="img/ic/calendar.png" alt="" style="width:30px;height:30px">Kalender</button></div>
+  <div class="tiles"><button class="tile wide" data-act="openAch"><span style="display:flex;align-items:center;gap:10px"><img class="ic" src="img/ic/trophy.png" alt="" style="width:34px;height:34px">Erfolge</span><b>${Object.keys(S.ach||{}).length} / ${achData().length}</b></button><button class="tile" data-act="openStats"><img class="ic" src="img/ic/stats.png" alt="" style="width:30px;height:30px">Statistiken</button><button class="tile" data-act="openProgress"><img class="ic" src="img/ic/beforeafter.png" alt="" style="width:30px;height:30px">Fortschritt</button><button class="tile" data-act="openMeas"><img class="ic" src="img/ic/tape.png" alt="" style="width:30px;height:30px">Messungen</button><button class="tile" data-act="openCal"><img class="ic" src="img/ic/calendar.png" alt="" style="width:30px;height:30px">Kalender</button></div>
   <div class="sec">Einstellungen</div><div class="card">
   <label class="lbl">Figur für die Muskelkarte</label><select data-f="sex"><option value="m" ${st.sex!=='w'?'selected':''}>Mann</option><option value="w" ${st.sex==='w'?'selected':''}>Frau</option></select>
   <label class="lbl">Tag für den wöchentlichen Check-in</label><select data-f="ciDay">${['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'].map((d,i)=>`<option value="${i+1}" ${+(st.ciDay||1)===i+1?'selected':''}>${d}</option>`).join('')}</select>
@@ -973,9 +1042,10 @@ function finishNow(){
   for(const e of exs){const ex=EX(e.exId);if(!lastSession(e.exId))continue;const old=exStats(e.exId),nw=exStats(e.exId,[w]);
     if(ex.ty==='w'){if(nw.kg>old.kg)w.prs.push(`${ex.n}: ${fmt(nw.kg)} kg Max.`);if(nw.e1>old.e1+.01)w.prs.push(`${ex.n}: 1RM ≈ ${fmt(nw.e1,1)} kg`)}
     else if(ex.ty==='r'&&nw.reps>old.reps)w.prs.push(`${ex.n}: ${nw.reps} Wdh.`)}
-  S.workouts.push(w);S.active=null;rest=null;drawRest();save();view='home';render();
+  S.workouts.push(w);S.active=null;rest=null;drawRest();save();const neu=achCheck();view='home';render();
   openSheet(()=>`<div style="text-align:center;padding:10px 0"><div><img class="ic" src="img/ic/fant-cheer.png" alt="" style="width:110px;height:110px"></div><h1>Törööö!</h1><p class="mute">${esc(w.name)}</p></div>
   <div class="stats"><div class="stat"><b>${dur(w.end-w.start)}</b><span>Dauer</span></div><div class="stat"><b>${vol(wVol(w))}</b><span>Volumen</span></div><div class="stat"><b>${wSets(w)}</b><span>Sätze</span></div></div>
+  ${neu.length?`<div class="card" style="margin-top:12px"><b>Neue Erfolge freigeschaltet!</b><div class="badges" style="margin-top:8px">${neu.map(x=>badge(x,false)).join('')}</div></div>`:''}
   <div style="height:12px"></div>${bodyCard()}
   ${w.prs.length?`<div class="card" style="margin-top:12px"><b class="pr"><img class="ic" src="img/ic/trophy.png" alt="" style="width:20px;height:20px"> ${w.prs.length} neue Rekorde</b><div class="sm">${w.prs.map(esc).join('<br>')}</div></div>`:''}
   <button class="pri" style="width:100%;margin-top:14px" data-act="closeSheet">Fertig</button>`)}
@@ -1037,14 +1107,14 @@ const ACT={
   openCal:()=>openSheet(calSheet),
   openMeas:()=>openSheet(measSheet),
   mField:d=>{mField=d.k;drawSheet()},
-  saveMeas:()=>{const x={id:uid(),t:Date.now()};let any=0;for(const[k]of MFIELDS){const v=num($('#m_'+k).value);if(v){x[k]=v;any=1}}if(!any)return;(S.measures=S.measures||[]).push(x);save();drawSheet()},
+  saveMeas:()=>{const x={id:uid(),t:Date.now()};let any=0;for(const[k]of MFIELDS){const v=num($('#m_'+k).value);if(v){x[k]=v;any=1}}if(!any)return;(S.measures=S.measures||[]).push(x);save();drawSheet();achToast(achCheck())},
   delMeas:d=>{S.measures=(S.measures||[]).filter(x=>x.id!==d.id);save();drawSheet()},
   toggleFolder:d=>{S.settings.closed=S.settings.closed||{};S.settings.closed[d.f]=!S.settings.closed[d.f];save();render()},
   openCi:()=>{ciNew={};openSheet(ciSheet)},
   openProgress:()=>{cmpA=cmpB=null;openSheet(progressSheet)},
   saveCi:async()=>{const kg=num($('#ciKg').value),note=$('#ciNote').value.trim(),b=ciNew&&ciNew.blob;if(!kg&&!b){$('#ciKg').style.borderColor='var(--red)';return}
     const id='ci_'+uid(),t=Date.now();if(b){try{await idb.put(id,b);purl[id]=ciNew.url}catch(e){info('Foto konnte nicht gespeichert werden (Speicher voll?).');return}}
-    CI().push({id,t,kg:kg||null,photo:!!b,note});if(kg)(S.measures=S.measures||[]).push({id:uid(),t,kg,ci:id});ciNew=null;save();sheets=[];openSheet(progressSheet)},
+    CI().push({id,t,kg:kg||null,photo:!!b,note});if(kg)(S.measures=S.measures||[]).push({id:uid(),t,kg,ci:id});ciNew=null;save();sheets=[];openSheet(progressSheet);achToast(achCheck())},
   ciView:d=>{const c=CI().find(x=>x.id===d.id);if(c)openSheet(()=>ciView(c))},
   delCi:d=>ask('Diesen Check-in samt Foto löschen?','Löschen',()=>{S.checkins=CI().filter(x=>x.id!==d.id);S.measures=(S.measures||[]).filter(x=>x.ci!==d.id);idb.del(d.id).catch(()=>{});save();sheets.pop();drawSheet()}),
   profSave:()=>{const first=!PROF().done;profSave();sheets=[];drawSheet();render();if(first&&!S.workouts.length&&S.routines.every(r=>/Beispiel/.test(r.name)))ask('Soll ich dir direkt einen passenden Trainingsplan erstellen?','Plan erstellen',()=>ACT.openGen())},
@@ -1060,7 +1130,9 @@ const ACT={
   aiImport:()=>{let r;try{r=parseAI($('#aiAnswer').value)}catch(e){$('#aiAnswer').style.borderColor='var(--red)';info('Die Antwort konnte nicht gelesen werden. Kopier bitte Claudes kompletten Code-Block.');return}gen.plan=r.plan;gen.tip=r.tip;gen.src='ai';openSheet(planSheet)},
   genSave:()=>{const folder=PROF().name?'Plan '+PROF().name:'Mein Plan';const tag=new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
     for(const r of gen.plan)S.routines.push({id:uid(),name:r.name,folder:folder+' ('+tag+')',items:r.items.map(i=>({...i}))});
-    save();sheets=[];drawSheet();view='train';render();info(gen.plan.length+' Routinen gespeichert. Leg los!')},
+    save();sheets=[];drawSheet();view='train';render();info(gen.plan.length+' Routinen gespeichert. Leg los!');achToast(achCheck())},
+  openAch:()=>openSheet(achSheet),
+  achView:d=>openSheet(()=>achView(d.id)),
   routineMenu:d=>{const r=S.routines.find(x=>x.id===d.id);openSheet(()=>`${head(r.name)}<button style="width:100%" data-act="editRoutine" data-id="${r.id}">Bearbeiten</button><button style="width:100%;margin-top:8px" data-act="shareRoutine" data-id="${r.id}">Teilen</button><button style="width:100%;margin-top:8px" data-act="dupRoutine" data-id="${r.id}">Duplizieren</button><button class="danger" style="width:100%;margin-top:8px" data-act="delRoutine" data-id="${r.id}">Löschen</button>`)},
   dupRoutine:d=>{const r=S.routines.find(x=>x.id===d.id);S.routines.push({...JSON.parse(JSON.stringify(r)),id:uid(),name:r.name+' (Kopie)'});save();sheets=[];drawSheet();render()},
   delRoutine:d=>ask('Routine löschen?','Löschen',()=>{S.routines=S.routines.filter(r=>r.id!==d.id);save();sheets=[];drawSheet()}),
@@ -1162,6 +1234,7 @@ function importHevy(t){
 if(S.custom.some(x=>x.m==='Sonstiges')&&!MUSCLES.includes('Sonstiges'))MUSCLES.push('Sonstiges');
 
 relink();
+achCheck();
 render();
 checkHash();
 if(!PROF().done&&!location.hash)openSheet(()=>profForm(true));
