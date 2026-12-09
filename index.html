@@ -759,7 +759,7 @@ function buildPlan(o){const split=o.days<=1?['GK_A']:o.days===2?['GK_A','GK_B']:
       items.push({exId:pick,sets,rmin,rmax,rest})}
     if(o.goal==='abnehmen'){const c=POOL.cardio[o.equip];const id=slug(c[(o.seed+di)%c.length]);if(MAP[id])items.push(EX(id).ty==='c'?{exId:id,sets:1,rmin:10,rmax:20,rest:60}:{exId:id,sets:3,rmin:30,rmax:60,rest:45})}
     return{name:(split.filter(k=>k===key).length>1?name.replace(/ [ABC]$/,'')+' '+'ABC'[v]:name),items}})}
-function genSheet(){const o=gen.o,ai=!!S.settings.aiKey;
+function genSheet(){const o=gen.o;
   const chips=(k,obj)=>`<div class="seg" style="flex-wrap:wrap">${Object.entries(obj).map(([v,l])=>`<button class="${String(o[k])===String(v)?'on':''}" data-act="genSet" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
   return `${head('Plan erstellen 🤖')}<p class="sm mute" style="margin-top:0">Beschreib kurz, was du willst – oder wähl unten aus. Beispiel: „3x pro Woche, Fokus Rücken und Po, lieber Maschinen, 60 Minuten“.</p>
   <textarea id="genText" placeholder="Was möchtest du trainieren oder erreichen?" style="min-height:80px">${esc(o.text)}</textarea>
@@ -770,28 +770,31 @@ function genSheet(){const o=gen.o,ai=!!S.settings.aiKey;
   <label class="lbl">Erfahrung</label>${chips('level',LEVELS)}
   <label class="lbl">Schwerpunkte (optional)</label><div class="seg" style="flex-wrap:wrap">${Object.keys(FOCUS).map(f=>`<button class="${o.focus.includes(f)?'on':''}" data-act="genFocus" data-f="${f}">${f}</button>`).join('')}</div>
   <button class="pri" style="width:100%;margin-top:14px;min-height:52px" data-act="genRun">Plan erstellen</button>
-  ${ai?`<button style="width:100%;margin-top:8px" data-act="genAI">✨ Mit Claude-KI erstellen</button>`:`<p class="sm mute">Tipp: Mit einem eigenen Claude-API-Schlüssel (Profil → Einstellungen) kann zusätzlich eine echte KI deinen Plan schreiben.</p>`}`}
+  <button style="width:100%;margin-top:8px" data-act="openClaude">✨ Mit Claude erstellen (kostenlos)</button>`}
 function readGenForm(){if($('#genText'))gen.o.text=$('#genText').value}
 function planSheet(){const pl=gen.plan;return `${head('Dein Plan')}<p class="sm mute" style="margin-top:0">${esc(gen.tip||`${GOALS[gen.o.goal]} · ${pl.length} Tag${pl.length===1?'':'e'} pro Woche · ${EQUIPS[gen.o.equip]}`)}</p>
   ${pl.map(r=>`<div class="card"><h3>${esc(r.name)}</h3><div class="list">${r.items.map(i=>{const x=EX(i.exId);return `<div class="it" data-act="exInfo" data-id="${x.id}">${thumb(x)}<div class="grow">${esc(x.n)}<small>${i.sets} × ${i.rmin}–${i.rmax} ${x.ty==='t'?'Sek.':x.ty==='c'?'Min.':'Wdh.'} · Pause ${i.rest}s</small></div></div>`}).join('')}</div></div>`).join('')}
   <button class="pri" style="width:100%;min-height:52px" data-act="genSave">Alle ${pl.length} Routinen übernehmen</button>
   <div class="row" style="margin-top:8px">${gen.src==='ai'?'':'<button class="grow" data-act="genAgain">🔀 Andere Übungen</button>'}<button class="grow" data-act="closeSheet">Anpassen</button></div>`}
-async function genAI(){const o=gen.o,p=PROF();
-  const names=ALL().filter(x=>!x.id.startsWith('c_')||1).map(x=>x.n).join('; ');
-  const prompt=`Erstelle einen Trainingsplan als Personal Trainer.
-Person: ${p.name||'k. A.'}, ${S.settings.sex==='w'?'weiblich':'männlich'}, Alter ${p.age||'k. A.'}, Größe ${p.height||'k. A.'} cm, Gewicht ${p.weight||'k. A.'} kg.
-Ziel: ${GOALS[o.goal]}. Erfahrung: ${LEVELS[o.level]}. Tage pro Woche: ${o.days}. Dauer: ${o.min} Minuten. Ausstattung: ${EQUIPS[o.equip]}. Schwerpunkte: ${o.focus.join(', ')||'keine'}.
-Wunsch in eigenen Worten: ${o.text||'–'}
-Verwende AUSSCHLIESSLICH Übungen aus dieser Liste, mit exakt diesem Namen: ${names}
-Antworte NUR mit JSON in diesem Format, ohne weiteren Text:
-{"tip":"ein kurzer Satz zum Plan","routines":[{"name":"Tag-Name","items":[{"exercise":"exakter Name","sets":3,"rmin":8,"rmax":12,"rest":90}]}]}`;
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.settings.aiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model:S.settings.aiModel||'claude-sonnet-5-5',max_tokens:4000,messages:[{role:'user',content:prompt}]})});
-  const j=await r.json();if(!r.ok)throw new Error(j.error&&j.error.message||('HTTP '+r.status));
-  const txt=(j.content||[]).map(c=>c.text||'').join('');const d=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));
-  const byName={};for(const x of ALL())byName[x.n.toLowerCase()]=x.id;
-  const plan=(d.routines||[]).map(rt=>({name:String(rt.name||'Training'),items:(rt.items||[]).map(i=>{const id=byName[String(i.exercise||'').toLowerCase()]||matchName(i.exercise);return id&&MAP[id]?{exId:id,sets:+i.sets||3,rmin:+i.rmin||8,rmax:+i.rmax||12,rest:+i.rest||90}:null}).filter(Boolean)})).filter(r=>r.items.length);
-  if(!plan.length)throw new Error('Die KI hat keinen verwertbaren Plan geliefert.');return{plan,tip:d.tip}}
+function aiPrompt(){const o=gen.o,p=PROF();
+  const names=ALL().map(x=>x.n).join('; ');
+  return `Du bist ein erfahrener Personal Trainer. Erstelle mir einen Trainingsplan für meine App „Hantelfant“.
+Über mich: ${p.name||'k. A.'}, ${S.settings.sex==='w'?'weiblich':'männlich'}, Alter ${p.age||'k. A.'}, Größe ${p.height||'k. A.'} cm, Gewicht ${lastKg()||p.weight||'k. A.'} kg.
+Ziel: ${GOALS[o.goal]}. Erfahrung: ${LEVELS[o.level]}. Tage pro Woche: ${o.days}. Dauer pro Training: ${o.min} Minuten. Ausstattung: ${EQUIPS[o.equip]}. Schwerpunkte: ${o.focus.join(', ')||'keine'}.
+Mein Wunsch in eigenen Worten: ${o.text||'–'}
+
+Regeln:
+- Verwende AUSSCHLIESSLICH Übungen aus dieser Liste und schreibe ihre Namen exakt so: ${names}
+- Antworte nur mit einem JSON-Codeblock in genau diesem Format:
+{"tip":"ein kurzer Satz, warum der Plan so aufgebaut ist","routines":[{"name":"Name des Trainingstags","items":[{"exercise":"exakter Name aus der Liste","sets":3,"rmin":8,"rmax":12,"rest":90}]}]}`}
+function parseAI(txt){const t=String(txt||'');const d=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
+  const byName={};for(const x of ALL())byName[x.n.toLowerCase()]=x.id;let miss=0;
+  const plan=(d.routines||[]).map(rt=>({name:String(rt.name||'Training'),items:(rt.items||[]).map(i=>{const id=byName[String(i.exercise||'').toLowerCase().trim()]||matchName(i.exercise);if(!(id&&MAP[id])){miss++;return null}return{exId:id,sets:+i.sets||3,rmin:+i.rmin||8,rmax:+i.rmax||12,rest:+i.rest||90}}).filter(Boolean)})).filter(r=>r.items.length);
+  if(!plan.length)throw 0;return{plan,tip:(d.tip||'')+(miss?` (${miss} unbekannte Übung${miss>1?'en':''} übersprungen)`:'')}}
+function claudeSheet(){return `${head('Plan mit Claude ✨')}<p class="sm mute" style="margin-top:0">Kostenlos über die normale Claude-App – in 3 Schritten:</p>
+  <div class="card"><b>1. Prompt kopieren</b><p class="sm mute">Enthält dein Profil, deinen Wunsch und alle Übungen der App.</p><button class="pri" style="width:100%" data-act="copyAiPrompt">Prompt kopieren</button><textarea readonly id="aiPrompt" style="margin-top:8px;min-height:70px;font-size:12px">${esc(aiPrompt())}</textarea></div>
+  <div class="card"><b>2. In Claude einfügen</b><p class="sm mute">Claude-App öffnen, neuen Chat starten, Prompt einfügen und absenden.</p><a href="https://claude.ai/new" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:var(--card2);color:var(--ink);font-weight:600;text-decoration:none">Claude öffnen ↗</a></div>
+  <div class="card"><b>3. Antwort hier einfügen</b><p class="sm mute">Claudes Antwort (den Code-Block) kopieren und hier einfügen.</p><textarea id="aiAnswer" placeholder='{"tip": … "routines": …}'></textarea><button class="pri" style="width:100%;margin-top:8px" data-act="aiImport">Plan übernehmen</button></div>`}
 /* ---------- Sheets ---------- */
 let sheets=[];
 function openSheet(fn){sheets.push(fn);drawSheet()}
@@ -898,8 +901,6 @@ VIEWS.settings=()=>{$('#title').textContent='Profil';const st=S.settings;
   <label class="lbl">Steigerung Langhantel / Plate-Loaded / Multipresse (kg)</label><input data-f="setting" data-k="incBar" inputmode="decimal" value="${fmt(st.incBar)}">
   <label class="lbl">Steigerung Kurzhantel / Kettlebell (kg)</label><input data-f="setting" data-k="incDb" inputmode="decimal" value="${fmt(st.incDb)}">
   <label class="lbl">Steigerung Maschine / Kabelzug (kg)</label><input data-f="setting" data-k="incMa" inputmode="decimal" value="${fmt(st.incMa)}"></div>
-  <div class="sec">KI-Trainer (optional)</div><div class="card"><p class="sm mute" style="margin-top:0">Der Plan-Assistent funktioniert auch ohne. Mit einem eigenen Claude-API-Schlüssel (console.anthropic.com, kostet ein paar Cent pro Plan) schreibt zusätzlich eine echte KI deinen Plan. Der Schlüssel bleibt nur auf diesem Handy.</p>
-  <label class="lbl">API-Schlüssel</label><input type="password" data-f="aiKey" value="${esc(st.aiKey||'')}" placeholder="sk-ant-…" autocomplete="off"></div>
   <div class="sec">Daten</div><div class="card">
   <p class="sm mute" style="margin-top:0">Alles wird nur auf diesem Gerät gespeichert. Mach ab und zu ein Backup.</p>
   <div class="row"><button class="grow" data-act="exportData">Backup exportieren</button><label class="grow" style="display:block"><input type="file" accept=".json,.csv,text/csv,application/json" data-f="importFile" hidden><span style="display:flex;align-items:center;justify-content:center;min-height:44px;background:var(--card2);border-radius:10px;font-weight:600;cursor:pointer">Backup / Hevy-CSV laden</span></label></div>
@@ -1051,8 +1052,9 @@ const ACT={
   genFocus:d=>{readGenForm();const f=gen.o.focus,i=f.indexOf(d.f);i<0?f.push(d.f):f.splice(i,1);drawSheet()},
   genRun:()=>{readGenForm();parseWish(gen.o.text,gen.o);gen.o.seed=0;gen.plan=buildPlan(gen.o);gen.src='rules';gen.tip='';openSheet(planSheet)},
   genAgain:()=>{gen.o.seed++;gen.plan=buildPlan(gen.o);drawSheet()},
-  genAI:async(d,el)=>{readGenForm();parseWish(gen.o.text,gen.o);el.disabled=true;el.textContent='KI denkt nach … (ca. 20 s)';
-    try{const r=await genAI();gen.plan=r.plan;gen.tip=r.tip||'';gen.src='ai';openSheet(planSheet)}catch(e){el.disabled=false;el.textContent='✨ Mit Claude-KI erstellen';info('KI-Fehler: '+(e.message||e))}},
+  openClaude:()=>{readGenForm();parseWish(gen.o.text,gen.o);openSheet(claudeSheet)},
+  copyAiPrompt:(d,el)=>{const t=$('#aiPrompt').value;(navigator.clipboard?.writeText(t)||Promise.reject()).then(()=>el.textContent='Kopiert ✓ – jetzt Claude öffnen',()=>{$('#aiPrompt').select();el.textContent='Markiert – jetzt kopieren'})},
+  aiImport:()=>{let r;try{r=parseAI($('#aiAnswer').value)}catch(e){$('#aiAnswer').style.borderColor='var(--red)';info('Die Antwort konnte nicht gelesen werden. Kopier bitte Claudes kompletten Code-Block.');return}gen.plan=r.plan;gen.tip=r.tip;gen.src='ai';openSheet(planSheet)},
   genSave:()=>{const folder=PROF().name?'Plan '+PROF().name:'Mein Plan';const tag=new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});
     for(const r of gen.plan)S.routines.push({id:uid(),name:r.name,folder:folder+' ('+tag+')',items:r.items.map(i=>({...i}))});
     save();sheets=[];drawSheet();view='train';render();info(gen.plan.length+' Routinen gespeichert. Leg los! 💪')},
@@ -1092,7 +1094,6 @@ document.addEventListener('input',e=>{const el=e.target,d=el.dataset,v=el.value;
     case'rfolder':draft.folder=v.trim();break;
     case'ritem':draft.items[d.i][d.k]=num(v)||0;break;
     case'cf':window._c[d.k]=v;break;
-    case'aiKey':S.settings.aiKey=v.trim();save();break;
     case'setting':S.settings[d.k]=num(v)||DEF[d.k];save();break}});
 document.addEventListener('change',e=>{const el=e.target,d=el.dataset,v=el.value;
   if(d.f==='sex'){S.settings.sex=v;save();return}
