@@ -100,7 +100,10 @@ tr.done .ck{background:var(--grn);color:#fff}
 .list .it small{display:block;color:var(--mute);font-size:13px}
 .it .tick{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;color:#fff;font-size:15px}
 .it.sel .tick{background:var(--red);border-color:var(--red)}
-.ico{width:38px;height:38px;border-radius:10px;flex:none;display:grid;place-items:center;font:700 13px "Barlow Condensed";background:var(--card2)}
+.thumb{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none;background:#fff;border:1px solid var(--line)}
+.pics{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-bottom:12px}.pics img{width:100%;border-radius:10px;display:block}
+.ex .thumb{width:44px;height:44px}
+.ico{width:52px;height:52px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 13px "Barlow Condensed";background:var(--card2)}
 .filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:8px 0}
 .lbl{font-size:13px;color:var(--mute);margin:10px 0 4px;display:block}
 .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -288,6 +291,8 @@ const BASE=RAW.split('\n').map(l=>{const[n,m,e,ty]=l.split('|');return{id:slug(n
 const MUSCLES=[...new Set(BASE.map(x=>x.m))];
 const EQUIP=['Langhantel','Kurzhantel','Maschine','Plate-Loaded','Kabelzug','Multipresse','SZ-Stange','Trap Bar','Kettlebell','Körpergewicht','Band','Cardio-Gerät','Sonstiges'];
 const EQ_SHORT={Langhantel:'LH',Kurzhantel:'KH',Maschine:'MA',['Plate-Loaded']:'PL',Kabelzug:'KZ',Multipresse:'MP',['SZ-Stange']:'SZ',['Trap Bar']:'TB',Kettlebell:'KB',['Körpergewicht']:'KG',Band:'BA',['Cardio-Gerät']:'CA',Sonstiges:'SO'};
+const IMG=new Set('bankdru-cken,schra-gbankdru-cken,negativbankdru-cken,kurzhantel-bankdru-cken,kurzhantel-schra-gbankdru-cken,kurzhantel-fliegende,pullover,brustpresse,schra-ge-brustpresse,brustpresse-plate-loaded,schra-ge-brustpresse-plate-loaded,butterfly,kabel-crossover,kabel-fliegende-tief-nach-hoch,bankdru-cken-multipresse,schra-gbankdru-cken-multipresse,liegestu-tze,dips-brust,kreuzheben,trap-bar-kreuzheben,rack-pulls,langhantelrudern,pendlay-rudern,meadows-rudern,t-bar-rudern,kurzhantelrudern-einarmig,latzug-breit,latzug-eng,latzug-untergriff,latzug-einarmig,latzug-maschine,latzug-plate-loaded,rudern-am-kabel-sitzend,rudermaschine,brustgestu-tztes-rudern,low-row-maschine,rudern-plate-loaded,rudern-multipresse,straight-arm-pulldown,pullover-maschine,klimmzu-ge,klimmzu-ge-untergriff,unterstu-tzte-klimmzu-ge,inverted-rows,hyperextensions,ru-ckenstrecker-maschine,good-mornings,shrugs-langhantel,shrugs-kurzhantel,shrug-maschine,schulterdru-cken-stehend,kurzhantel-schulterdru-cken,arnold-press,schulterpresse,schulterpresse-plate-loaded,schulterdru-cken-multipresse,landmine-press,seitheben,seitheben-am-kabel,seitheben-maschine,frontheben,reverse-butterfly,vorgebeugtes-seitheben,face-pulls,aufrechtes-rudern,band-pull-aparts,langhantel-curls,sz-curls,kurzhantel-curls,hammer-curls,schra-gbank-curls,konzentrationscurls,spider-curls,scott-curls,bizeps-maschine,kabel-curls,bayesian-curls,trizepsdru-cken-am-kabel-seil,trizepsdru-cken-am-kabel-stange,u-berkopf-trizepsdru-cken-am-kabel,french-press,kurzhantel-u-berkopfdru-cken,enges-bankdru-cken,jm-press,trizeps-maschine,dip-maschine,dips,kickbacks,handgelenk-curls,reverse-curls,farmer-s-walk,kniebeugen,frontkniebeugen,kniebeugen-multipresse,beinpresse,beinpresse-45,horizontale-beinpresse,hackenschmidt,pendulum-squat,v-squat,beinstrecker,beinstrecker-einbeinig,bulgarian-split-squats,ausfallschritte,goblet-squats,step-ups,sissy-squats,ruma-nisches-kreuzheben,kurzhantel-rdl,beinbeuger-liegend,beinbeuger-sitzend,beinbeuger-stehend,nordic-curls,glute-ham-raise,hip-thrust,hip-thrust-maschine,glute-bridge,glute-kickback-maschine,kabel-kickbacks,abduktoren-maschine,adduktoren-maschine,wadenheben-stehend,wadenheben-sitzend,wadenheben-an-der-beinpresse,wadenheben-multipresse,crunches,bauchmaschine,kabel-crunches,beinheben-ha-ngend,beinheben-am-dip-barren,ab-wheel,russian-twists,pallof-press,woodchopper-am-kabel,plank,seitstu-tz,kettlebell-swings,kettlebell-goblet-squat,turkish-get-up,power-clean,thrusters,schlitten-schieben,laufband,crosstrainer,rudergera-t,fahrradergometer,stepper,treppensteiger,laufen-drau-en,seilspringen'.split(','));
+const thumb=x=>IMG.has(x.id)?`<img class="thumb" src="img/${x.id}-t.jpg" loading="lazy" alt="">`:`<span class="ico">${EQ_SHORT[x.e]||'SO'}</span>`;
 const TYPES={w:'Gewicht × Wdh.',r:'Nur Wdh.',t:'Zeit',c:'Cardio (Min + km)'};
 
 /* ---------- Helfer ---------- */
@@ -382,7 +387,7 @@ function exCard(ae,i){
     return `<tr class="${s.done?'done':''}"><td><button class="badge ${s.t}" data-act="cycleType" data-i="${i}" data-j="${j}" aria-label="Satztyp ändern">${lab}</button></td><td class="pv">${pvTxt(prev[j],ex.ty)}</td>
     ${keys.map(k=>`<td><input data-f="set" data-k="${k}" data-i="${i}" data-j="${j}" inputmode="decimal" value="${esc(s[k])}" placeholder="${esc(p[k]??'')}"></td>`).join('')}
     <td><button class="ck" data-act="check" data-i="${i}" data-j="${j}" aria-label="Satz abhaken">✓</button></td></tr>`}).join('');
-  return `<div class="card ex"><div class="row"><h3 class="grow" data-act="exInfo" data-id="${ex.id}">${esc(ex.n)}<small>${esc(ex.m)} · ${esc(ex.e)}${ex.ty==='w'||ex.ty==='r'?` · Ziel ${ae.rmin}–${ae.rmax} Wdh.`:''} · Pause ${ae.rest}s</small></h3>
+  return `<div class="card ex"><div class="row"><span data-act="exInfo" data-id="${ex.id}">${thumb(ex)}</span><h3 class="grow" data-act="exInfo" data-id="${ex.id}">${esc(ex.n)}<small>${esc(ex.m)} · ${esc(ex.e)}${ex.ty==='w'||ex.ty==='r'?` · Ziel ${ae.rmin}–${ae.rmax} Wdh.`:''} · Pause ${ae.rest}s</small></h3>
   <button class="ghost" data-act="exMenu" data-i="${i}" aria-label="Optionen">⋯</button></div>
   ${sug?`<div class="sug ${sug.up?'up':''}"><div><b>${fmt(sug.kg)} kg × ${sug.reps}</b><div class="sm mute">${esc(sug.why)}</div></div><button data-act="applySug" data-i="${i}">Übernehmen</button></div>`:''}
   <table class="sets"><thead><tr><th>Satz</th><th>Vorher</th>${cols.map(c=>`<th>${c}</th>`).join('')}<th>✓</th></tr></thead><tbody>${rows}</tbody></table>
@@ -416,7 +421,7 @@ VIEWS.exercises=()=>{$('#title').textContent='Übungen';
   <button style="width:100%;margin-bottom:6px" data-act="newCustom">+ Eigene Übung / eigenes Gerät</button>
   <div class="list" id="exList">${exList()}</div>`};
 function filt(q,e,m){q=q.trim().toLowerCase();return ALL().filter(x=>(!q||x.n.toLowerCase().includes(q)||x.m.toLowerCase().includes(q))&&(!e||x.e===e)&&(!m||x.m===m))}
-function exRow(x,act,sel){return `<div class="it ${sel?'sel':''}" data-act="${act}" data-id="${x.id}"><span class="ico">${EQ_SHORT[x.e]||'SO'}</span><div class="grow">${esc(x.n)}<small>${esc(x.m)} · ${esc(x.e)}${x.id.startsWith('c_')?' · eigene':''}</small></div>${act==='pickToggle'?'<span class="tick">✓</span>':''}</div>`}
+function exRow(x,act,sel){return `<div class="it ${sel?'sel':''}" data-act="${act}" data-id="${x.id}">${thumb(x)}<div class="grow">${esc(x.n)}<small>${esc(x.m)} · ${esc(x.e)}${x.id.startsWith('c_')?' · eigene':''}</small></div>${act==='pickToggle'?'<span class="tick">✓</span>':''}</div>`}
 function exList(){const l=filt(exq,exe,exm);return l.map(x=>exRow(x,'exInfo')).join('')||'<div class="empty">Nichts gefunden.</div>'}
 
 VIEWS.settings=()=>{$('#title').textContent='Profil';const st=S.settings;
@@ -458,7 +463,9 @@ function openPicker(cb,title='Übungen wählen'){pick={sel:[],q:'',e:'',m:'',cb}
   <input data-f="pq" value="${esc(pick.q)}" placeholder="Suchen …"><div class="filters"><select data-f="pe"><option value="">Alle Geräte</option>${EQUIP.map(e=>`<option ${e===pick.e?'selected':''}>${e}</option>`).join('')}</select><select data-f="pm"><option value="">Alle Muskeln</option>${MUSCLES.map(e=>`<option ${e===pick.m?'selected':''}>${e}</option>`).join('')}</select></div>
   <div class="list" id="pickList">${pickList()}</div>
   <div style="position:sticky;bottom:-24px;background:var(--bg);padding:10px 0"><button class="pri" style="width:100%" id="pickBtn" data-act="pickDone">${pick.sel.length} hinzufügen</button></div>`)}
-function pickList(){return filt(pick.q,pick.e,pick.m).map(x=>exRow(x,'pickToggle',pick.sel.includes(x.id))).join('')||'<div class="empty">Nichts gefunden – lege sie unter „Übungen“ als eigene an.</div>'}
+function pickList(){const l=filt(pick.q,pick.e,pick.m),row=x=>exRow(x,'pickToggle',pick.sel.includes(x.id));let rec='';
+  if(!pick.q&&!pick.e&&!pick.m){const ids=[];for(const w of sorted())for(const e of w.exercises)if(!ids.includes(e.exId)&&MAP[e.exId])ids.push(e.exId);if(ids.length)rec=`<div class="sec">Zuletzt verwendet</div>${ids.slice(0,8).map(id=>row(EX(id))).join('')}<div class="sec">Alle Übungen</div>`}
+  return rec+l.map(row).join('')||'<div class="empty">Nichts gefunden – lege sie unter „Übungen“ als eigene an.</div>'}
 let draft=null;
 function routineSheet(){return `${head(draft.isNew?'Neue Routine':'Routine bearbeiten')}
   <label class="lbl">Name</label><input data-f="rname" value="${esc(draft.name)}" placeholder="z. B. Push A">
@@ -471,6 +478,7 @@ function exInfo(id){const ex=EX(id),st=exStats(id),ty=ex.ty;
   const rows=[];for(const w of sorted()){const e=w.exercises.find(x=>x.exId===id);if(e)rows.push(`<div class="it" style="cursor:default"><div class="grow">${dday(w.start)}<small>${e.sets.map(s=>pvTxt(s,ty)).join(' · ')}</small></div></div>`);if(rows.length>=15)break}
   const big=ty==='w'?[[fmt(st.kg)+' kg','Max. Gewicht'],[fmt(st.e1,1)+' kg','Geschätztes 1RM'],[vol(st.vol),'Bester Satz']]:ty==='r'?[[st.reps,'Max. Wdh.'],[st.pts.length,'Einheiten'],['–','']]:ty==='t'?[[clock(st.sec),'Längste Zeit'],[st.pts.length,'Einheiten'],['–','']]:[[fmt(st.km)+' km','Weiteste Strecke'],[st.pts.length,'Einheiten'],['–','']];
   return `${head(ex.n)}<div class="mute sm" style="margin:-6px 0 12px">${esc(ex.m)} · ${esc(ex.e)} · ${TYPES[ty]}</div>
+  ${IMG.has(id)?`<div class="pics"><img src="img/${id}-0.jpg" alt="Startposition"><img src="img/${id}-1.jpg" alt="Endposition" onerror="this.remove()"></div>`:''}
   <div class="stats">${big.map(([a,b])=>`<div class="stat"><b>${a}</b><span>${b}</span></div>`).join('')}</div>
   <div class="card chart" style="margin-top:12px"><div class="sm mute">${ty==='w'?'Geschätztes 1RM pro Training':'Bestwert pro Training'}</div>${chart(st.pts)}</div>
   <div class="sec">Verlauf</div><div class="list">${rows.join('')||'<div class="empty">Noch nicht trainiert.</div>'}</div>
@@ -527,7 +535,7 @@ const ACT={
   finish:()=>{const any=S.active.exercises.some(e=>e.sets.some(s=>s.done));if(!any){ask('Noch kein Satz abgehakt. Trotzdem beenden (wird nicht gespeichert)?','Beenden',()=>{S.active=null;save()});return}
     const open=S.active.exercises.reduce((a,e)=>a+e.sets.filter(s=>!s.done).length,0);
     if(open)ask(`${open} Sätze nicht abgehakt – die werden nicht gespeichert. Beenden?`,'Beenden',finishNow);else finishNow()},
-  pickToggle:(d,el)=>{const i=pick.sel.indexOf(d.id);i<0?pick.sel.push(d.id):pick.sel.splice(i,1);el.classList.toggle('sel');$('#pickBtn').textContent=pick.sel.length+' hinzufügen'},
+  pickToggle:(d,el)=>{const i=pick.sel.indexOf(d.id);i<0?pick.sel.push(d.id):pick.sel.splice(i,1);document.querySelectorAll(`#pickList [data-id="${d.id}"]`).forEach(x=>x.classList.toggle('sel',pick.sel.includes(d.id)));$('#pickBtn').textContent=pick.sel.length+' hinzufügen'},
   pickDone:()=>{const cb=pick.cb,ids=[...pick.sel];sheets.pop();drawSheet();cb(ids);if(sheets.length)drawSheet();else render()},
   exInfo:d=>openSheet(()=>exInfo(d.id)),
   wDetail:d=>{const w=S.workouts.find(x=>x.id===d.id);if(w)openSheet(()=>wDetail(w))},

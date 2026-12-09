@@ -24,3 +24,6 @@ Seite im Handy-Browser öffnen → Menü → „Zum Startbildschirm hinzufügen�
 - Körperdaten & Ernährung
 - KI-Trainingspläne
 - Installierbare App
+
+## Bildnachweis
+Übungsfotos aus [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Public Domain / Unlicense), verkleinert.
