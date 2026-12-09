@@ -1083,6 +1083,7 @@ VIEWS.settings=()=>{$('#title').textContent='Profil';const st=S.settings;
   <label class="lbl">Steigerung Langhantel / Plate-Loaded / Multipresse (kg)</label><input data-f="setting" data-k="incBar" inputmode="decimal" value="${fmt(st.incBar)}">
   <label class="lbl">Steigerung Kurzhantel / Kettlebell (kg)</label><input data-f="setting" data-k="incDb" inputmode="decimal" value="${fmt(st.incDb)}">
   <label class="lbl">Steigerung Maschine / Kabelzug (kg)</label><input data-f="setting" data-k="incMa" inputmode="decimal" value="${fmt(st.incMa)}"></div>
+  <div class="sec">Hantelfant weiterempfehlen</div><div class="card row"><img class="ic" src="img/ic/share.png" alt="" style="width:40px;height:40px"><div class="grow"><b>App teilen</b><div class="sm mute">Schick Freunden den Link – kostenlos, ohne App Store.</div></div><button class="pri" data-act="shareApp">Teilen</button></div>
   ${acctCard()}<div class="sec">Daten</div><div class="card">
   <p class="sm mute" style="margin-top:0">${me?'Deine Daten werden automatisch in deinem Konto gesichert. Ein zusätzliches Backup als Datei geht trotzdem.':'Ohne Konto wird alles nur auf diesem Gerät gespeichert. Mach ab und zu ein Backup.'}</p>
   <div class="row"><button class="grow" data-act="openBackup"><img class="ic" src="img/ic/backup.png" alt="" style="width:20px;height:20px"> Backup erstellen</button><label class="grow" style="display:block"><input type="file" accept=".json,.csv,text/csv,application/json" data-f="importFile" hidden><span style="display:flex;align-items:center;justify-content:center;min-height:44px;background:var(--card2);border-radius:10px;font-weight:600;cursor:pointer">Backup / Hevy-CSV laden</span></label></div>
@@ -1441,6 +1442,9 @@ function acctCard(){if(!CLOUD_ON())return '';return `<div class="sec">Konto</div
   :`<p class="sm mute" style="margin-top:0">Melde dich an, damit deine Daten automatisch gesichert und auf allen Geräten verfügbar sind.</p><button class="pri" style="width:100%" data-act="openAuth">Anmelden oder Konto erstellen</button>`}</div>`}
 const AUTH_ERR=m=>/Invalid login/i.test(m)?'E-Mail oder Passwort falsch.':/not confirmed/i.test(m)?'Bitte bestätige zuerst deine E-Mail-Adresse (Link im Postfach).':/already registered/i.test(m)?'Für diese E-Mail gibt es schon ein Konto – bitte anmelden.':/at least/i.test(m)?'Das Passwort ist zu kurz (mind. 8 Zeichen).':/rate limit/i.test(m)?'Zu viele Versuche – bitte kurz warten.':m;
 Object.assign(ACT,{
+  shareApp:async()=>{const url='https://n3r0x89.github.io/hantelfant/',text='Ich tracke mein Training mit Hantelfant 🐘💪 – kostenlos und ohne Werbung. Link öffnen und über „Teilen → Zum Home-Bildschirm“ (iPhone) bzw. „App installieren“ (Android) wie eine App speichern:';
+    if(navigator.share){try{await navigator.share({title:'Hantelfant – Trainings-App',text,url})}catch(e){}return}
+    try{await navigator.clipboard.writeText(text+' '+url);info('Link kopiert – füge ihn einfach in WhatsApp, eine SMS oder Mail ein.')}catch(e){info('Teile diesen Link: '+url)}},
   openAuth:async()=>{authMsg='';try{await loadSb();openSheet(authSheet)}catch(e){info('Keine Internetverbindung – Anmeldung gerade nicht möglich.')}},
   openAcct:()=>openSheet(acctSheet),
   authMode:()=>{authMode=authMode==='up'?'in':'up';authMsg='';drawSheet()},
