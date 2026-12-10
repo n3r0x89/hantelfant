@@ -84,6 +84,11 @@ main{max-width:720px;margin:0 auto;padding:14px 14px calc(170px + var(--sb))}
 .sets input{text-align:center;min-height:40px;padding:0 4px;font-weight:600}
 .sets tr.done td{background:color-mix(in srgb,var(--grn) 18%,transparent)}
 .sets tr.done td:first-child{border-radius:8px 0 0 8px}.sets tr.done td:last-child{border-radius:0 8px 8px 0}
+.card.ex{overflow:hidden}.toast .grow{flex:1}.sets tbody tr{touch-action:pan-y}.sets tbody td{transition:transform .2s}.sets tr.sw td{transition:none;transform:translateX(var(--sx,0));background:var(--card)}
+.sets tr.sw{background:var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'/%3E%3C/svg%3E") no-repeat right 14px center/22px}
+.sets tr.sw td:first-child{border-radius:8px 0 0 8px}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(100px + var(--sb));z-index:9;max-width:520px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;font-weight:600}
+.toast button{background:none;color:var(--red);font-weight:800;min-height:36px}
 .badge{width:34px;min-height:34px;padding:0;border-radius:50%;font:700 16px "Barlow Condensed";background:var(--card2)}
 .badge.W{background:var(--yel);color:#111}.badge.D{background:var(--blue);color:#fff}.badge.F{background:var(--red);color:#fff}
 .ck{width:40px;min-height:40px;padding:0;background:var(--card2)}
@@ -94,7 +99,7 @@ tr.done .ck{background:var(--grn);color:#fff}
 .rest button{background:color-mix(in srgb,var(--bg) 15%,transparent);color:inherit;min-height:40px}
 .rest i{position:absolute;left:0;bottom:0;height:4px;background:var(--red);border-radius:0 0 0 14px;transition:width 1s linear}
 </style>
-<div class="rest" id="rest" hidden></div>
+<div class="rest" id="rest" hidden></div><div class="toast" id="toast" hidden></div>
 
 <style>
 .sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -1007,7 +1012,7 @@ function exCard(ae,i){
   const cols=ex.ty==='w'?['kg','Wdh.']:ex.ty==='r'?['Wdh.']:ex.ty==='t'?['Sek.']:['Min','km'];
   const keys=ex.ty==='w'?['kg','reps']:ex.ty==='r'?['reps']:ex.ty==='t'?['sec']:['min','km'];
   const rows=ae.sets.map((s,j)=>{const p=ph(ae,j,sug,prev);const lab=s.t==='N'?++n:s.t;
-    return `<tr class="${s.done?'done':''}"><td><button class="badge ${s.t}" data-act="cycleType" data-i="${i}" data-j="${j}" aria-label="Satztyp ändern">${lab}</button></td><td class="pv">${pvTxt(prev[j],ex.ty)}</td>
+    return `<tr class="${s.done?'done':''}" data-i="${i}" data-j="${j}"><td><button class="badge ${s.t}" data-act="cycleType" data-i="${i}" data-j="${j}" aria-label="Satztyp ändern">${lab}</button></td><td class="pv">${pvTxt(prev[j],ex.ty)}</td>
     ${keys.map(k=>`<td><input data-f="set" data-k="${k}" data-i="${i}" data-j="${j}" inputmode="decimal" value="${esc(s[k])}" placeholder="${esc(p[k]??'')}"></td>`).join('')}
     <td><button class="ck" data-act="check" data-i="${i}" data-j="${j}" aria-label="Satz abhaken">✓</button></td></tr>`}).join('');
   const SI=ssInfo(S.active),sg=ae.ss&&SI.g[ae.ss];
@@ -1177,6 +1182,8 @@ const ACT={
   startEmpty:()=>startW('',[]),
   startRoutine:d=>{const r=S.routines.find(x=>x.id===d.id);if(r)startW(r.name,r.items,r.id)},
   addEx:()=>openPicker(ids=>{ids.forEach(id=>S.active.exercises.push(newAE(id)));save()}),
+  undoDel:()=>{if(undoSet&&S.active){const e=S.active.exercises[undoSet.i];if(e){e.sets.splice(undoSet.j,0,undoSet.s);save();render()}}undoSet=null;$('#toast').hidden=true},
+  delSet:d=>{const e=S.active.exercises[d.i];undoSet={i:+d.i,j:+d.j,s:e.sets[d.j]};e.sets.splice(+d.j,1);closeSheet();save();render();toast('Satz gelöscht','undoDel')},
   addSet:d=>{const e=S.active.exercises[d.i],j=e.sets.length-1,l=e.sets[j],n={t:'N',done:false};
     const K=['kg','reps','sec','min','km'],get=(jj,k)=>{const el=document.querySelector(`input[data-f="set"][data-i="${d.i}"][data-j="${jj}"][data-k="${k}"]`);return e.sets[jj][k]||(el&&el.placeholder)||''};
     let src=j;while(src>0&&!K.some(k=>get(src,k)))src--;for(const k of K)n[k]=src>=0?get(src,k):'';
@@ -1299,6 +1306,17 @@ const ACT={
   wipe:()=>ask('Wirklich ALLE Trainings, Routinen und eigenen Übungen löschen?','Alles löschen',()=>{S={v:1,custom:[],routines:[],workouts:[],active:null,settings:{...DEF}};reMap();save()})
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=ACT[b.dataset.act];if(f){e.preventDefault();f(b.dataset,b,e)}});
+/* Satz per Wischen nach links löschen */
+let swp=null,undoSet=null,toastT=null;
+function toast(msg,act){const t=$('#toast');clearTimeout(toastT);t.innerHTML=`<span class="grow">${msg}</span>${act?`<button data-act="${act}">Rückgängig</button>`:''}`;t.hidden=false;toastT=setTimeout(()=>{t.hidden=true;undoSet=null},4500)}
+document.addEventListener('touchstart',e=>{const tr=e.target.closest&&e.target.closest('.sets tbody tr');if(!tr||!S.active)return;const t=e.touches[0];swp={tr,x:t.clientX,y:t.clientY,dx:0,on:false}},{passive:true});
+document.addEventListener('touchmove',e=>{if(!swp)return;const t=e.touches[0],dx=t.clientX-swp.x,dy=t.clientY-swp.y;
+  if(!swp.on){if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){swp=null;return}if(dx<-12&&Math.abs(dx)>Math.abs(dy)){swp.on=true;swp.tr.classList.add('sw');const a=document.activeElement;if(a&&a.blur)a.blur()}}
+  if(swp.on){swp.dx=Math.min(0,dx);swp.tr.style.setProperty('--sx',swp.dx+'px')}},{passive:true});
+document.addEventListener('touchend',()=>{if(!swp)return;const {tr,dx,on}=swp;swp=null;if(!on)return;
+  if(dx<-Math.min(110,tr.offsetWidth*.3)){const i=+tr.dataset.i,j=+tr.dataset.j,e=S.active.exercises[i];tr.style.setProperty('--sx',-tr.offsetWidth+'px');
+    setTimeout(()=>{undoSet={i,j,s:e.sets[j]};e.sets.splice(j,1);save();render();toast('Satz gelöscht','undoDel')},150)}
+  else{tr.classList.remove('sw');tr.style.removeProperty('--sx')}});
 document.addEventListener('focusin',e=>{const el=e.target;if(el.matches&&el.matches('input[data-f="set"],input[data-f="ritem"],input[data-f="aeRest"]')&&el.value){const sel=()=>{try{el.setSelectionRange(0,el.value.length)}catch(x){el.select()}};sel();setTimeout(sel,30)}});
 document.addEventListener('input',e=>{const el=e.target,d=el.dataset,v=el.value;
   switch(d.f){
