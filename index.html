@@ -64,7 +64,7 @@ main{max-width:720px;margin:0 auto;padding:14px 14px calc(170px + var(--sb))}
 .stat b{display:block;font:700 clamp(22px,6vw,30px)/1 "Barlow Condensed",sans-serif;white-space:nowrap}
 .stat span{font-size:12px;color:var(--mute)}
 </style>
-<header class="top"><h1 id="title">Training</h1><span id="topx"></span></header>
+<header class="top"><h1 id="title">Training</h1><span id="topx" style="margin-left:auto"></span></header>
 <main id="main"></main>
 
 <style>
@@ -999,11 +999,11 @@ VIEWS.train=()=>{
       if(fs.length<=1&&!fs[0])return S.routines.map(rc).join('');
       return fs.map(f=>{const rs=S.routines.filter(r=>(r.folder||'')===f),cl=(S.settings.closed||{})[f];return `<button class="folder" data-act="toggleFolder" data-f="${esc(f)}">${cl?'▸':'▾'} ${esc(f||'Ohne Ordner')} (${rs.length})</button>${cl?'':rs.map(rc).join('')}`}).join('')})()||'<div class="empty">Noch keine Routinen – leg deine erste an.</div>'}`}
   $('#title').textContent='Workout';
-  return `<div class="wk-head"><div class="grow" style="flex:1"><input data-f="wname" value="${esc(A.name)}" aria-label="Name des Trainings"><div class="mute sm row" style="gap:6px">${dday(A.start)}${GYMS().length?`<select data-f="wgym" aria-label="Studio" style="min-height:30px;width:auto;padding:0 8px;font-size:13px;border-radius:8px"><option value="">Kein Studio</option>${GYMS().map(g=>`<option value="${g.id}" ${A.gym===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select>`:`<button class="ghost sm" style="min-height:30px;padding:0 6px;color:var(--mute)" data-act="openGyms">+ Studio</button>`}</div></div><div style="text-align:right"><div class="clock" id="wtime">${clock((Date.now()-A.start)/1000)}</div><div class="mute sm" id="wsum">${actSummary()}</div></div></div>
+  return `<div class="wk-head"><div class="grow" style="flex:1"><input data-f="wname" value="${esc(A.name)}" aria-label="Name des Trainings"><div class="mute sm row" style="gap:6px">${dday(A.start)}${GYMS().length?`<select data-f="wgym" aria-label="Studio" style="min-height:30px;width:auto;padding:0 8px;font-size:13px;border-radius:8px"><option value="">Kein Studio</option>${GYMS().map(g=>`<option value="${g.id}" ${A.gym===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select>`:`<button class="ghost sm" style="min-height:30px;padding:0 6px;color:var(--mute)" data-act="openGyms">+ Studio</button>`}</div></div></div>
   ${A.exercises.map(exCard).join('')||'<div class="empty">Füge deine erste Übung hinzu.</div>'}
   <button style="width:100%;margin-top:4px" data-act="addEx">+ Übung hinzufügen</button>
   <div class="row" style="margin-top:14px"><button class="grow danger" data-act="discard">Verwerfen</button><button class="grow pri" data-act="finish">Training beenden</button></div>`};
-function actSummary(){const A=S.active;let v=0,n=0;for(const e of A.exercises)for(const s of e.sets)if(s.done){n++;if(s.t!=='W')v+=num(s.kg)*num(s.reps)}return `${n} Sätze · ${vol(v)}`}
+function actSummary(){const A=S.active;let v=0,n=0;for(const e of A.exercises)for(const s of e.sets)if(s.done){n++;if(s.t!=='W')v+=num(s.kg)*num(s.reps)}return `${n} ${n===1?"Satz":"Sätze"} · ${vol(v)}`}
 function prevSets(exId){const L=lastSession(exId);return L?L.e.sets:[]}
 function pvTxt(s,ty){if(!s)return'–';return ty==='w'?`${fmt(s.kg)}×${s.reps}`:ty==='r'?`${s.reps}`:ty==='t'?clock(s.sec):`${fmt(s.min)}′ ${s.km?fmt(s.km)+'km':''}`}
 function ph(ae,j,sug,prev){const s=ae.sets[j];if(sug&&s.t!=='W')return{kg:fmt(sug.kg),reps:sug.reps};const p=prev[j]||prev.at(-1);return p?{kg:fmt(p.kg||0),reps:p.reps||'',sec:p.sec||'',min:p.min?fmt(p.min):'',km:p.km?fmt(p.km):''}:{}}
@@ -1097,7 +1097,7 @@ VIEWS.settings=()=>{$('#title').textContent='Profil';const st=S.settings;
   <button class="danger" data-act="wipe">Alle Daten löschen</button></div>`};
 
 /* ---------- Rendern & Timer ---------- */
-function render(){$('#main').innerHTML=VIEWS[view]();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));$('#nav .mid').classList.toggle('live',!!S.active);wakeSync();$('#topx').innerHTML=S.active&&view!=='train'&&view!=='home'?`<button class="pri" data-act="go" data-v="train">Workout <img class="ic" src="img/ic/stopwatch.png" alt="" style="width:18px;height:18px"></button>`:''}
+function render(){$('#main').innerHTML=VIEWS[view]();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));$('#nav .mid').classList.toggle('live',!!S.active);wakeSync();$('#topx').innerHTML=S.active&&view==='train'?`<div style="text-align:right;line-height:1.1"><div class="clock" id="wtime">${clock((Date.now()-S.active.start)/1000)}</div><div class="mute sm" id="wsum">${actSummary()}</div></div>`:S.active&&view!=='home'?`<button class="pri" data-act="go" data-v="train">Workout <img class="ic" src="img/ic/stopwatch.png" alt="" style="width:18px;height:18px"></button>`:''}
 let rest=null,ac=null;
 function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
 function beep(){try{vibrate();if(!ac)return;[0,.3,.6].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.25,ac.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d+.25);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.26)})}catch(e){}}
