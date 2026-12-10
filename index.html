@@ -1177,7 +1177,10 @@ const ACT={
   startEmpty:()=>startW('',[]),
   startRoutine:d=>{const r=S.routines.find(x=>x.id===d.id);if(r)startW(r.name,r.items,r.id)},
   addEx:()=>openPicker(ids=>{ids.forEach(id=>S.active.exercises.push(newAE(id)));save()}),
-  addSet:d=>{const e=S.active.exercises[d.i],l=e.sets.at(-1);e.sets.push({t:'N',kg:l?.kg||'',reps:l?.reps||'',sec:l?.sec||'',min:l?.min||'',km:l?.km||'',done:false});save();render()},
+  addSet:d=>{const e=S.active.exercises[d.i],j=e.sets.length-1,l=e.sets[j],n={t:'N',done:false};
+    const K=['kg','reps','sec','min','km'],get=(jj,k)=>{const el=document.querySelector(`input[data-f="set"][data-i="${d.i}"][data-j="${jj}"][data-k="${k}"]`);return e.sets[jj][k]||(el&&el.placeholder)||''};
+    let src=j;while(src>0&&!K.some(k=>get(src,k)))src--;for(const k of K)n[k]=src>=0?get(src,k):'';
+    e.sets.push(n);save();render()},
   cycleType:d=>{const s=S.active.exercises[d.i].sets[d.j],o=['N','W','D','F'];s.t=o[(o.indexOf(s.t)+1)%4];save();render()},
   check:d=>{audio();const ae=S.active.exercises[d.i],s=ae.sets[d.j];s.done=!s.done;
     if(s.done){const p=ph(ae,+d.j,suggest(ae),prevSets(ae.exId)),b=ae.sets[d.j-1]||{};for(const k of['kg','reps','sec','min','km'])if(s[k]===''){if(p[k]!==undefined&&p[k]!==''&&p[k]!=='0')s[k]=String(p[k]);else if(b[k])s[k]=b[k]}
@@ -1296,6 +1299,7 @@ const ACT={
   wipe:()=>ask('Wirklich ALLE Trainings, Routinen und eigenen Übungen löschen?','Alles löschen',()=>{S={v:1,custom:[],routines:[],workouts:[],active:null,settings:{...DEF}};reMap();save()})
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=ACT[b.dataset.act];if(f){e.preventDefault();f(b.dataset,b,e)}});
+document.addEventListener('focusin',e=>{const el=e.target;if(el.matches&&el.matches('input[data-f="set"],input[data-f="ritem"],input[data-f="aeRest"]')&&el.value){const sel=()=>{try{el.setSelectionRange(0,el.value.length)}catch(x){el.select()}};sel();setTimeout(sel,30)}});
 document.addEventListener('input',e=>{const el=e.target,d=el.dataset,v=el.value;
   switch(d.f){
     case'set':S.active.exercises[d.i].sets[d.j][d.k]=v;save();{const s=$('#wsum');if(s)s.textContent=actSummary()}break;
