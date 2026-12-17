@@ -582,11 +582,11 @@ function recovery(){const now=Date.now(),r={};
   return r}
 let bodyMode='week';
 function bodyRecImg(side,rec,cap){const g=S.settings.sex==='w'?'w':'m',b=BODY[g][side];
-  return `<div><div class="bfig" style="aspect-ratio:${b.w}/${b.h}"><img src="img/body/${g}-${side}-base.png" alt="">${b.g.map(([n,f])=>{const x=rec[n];if(!x)return '';const p=x.left/x.need;return `<img src="img/body/${g}-${side}-${f}.png" style="opacity:${(.35+.65*p).toFixed(2)};${p<.5?'filter:hue-rotate(28deg) saturate(1.3)':''}" alt="">`}).join('')}</div><div class="cap">${cap}</div></div>`}
+  return `<div><div class="bfig" style="aspect-ratio:${b.w}/${b.h}"><img src="img/body/${g}-${side}-base.png" alt="">${b.g.map(([n,f])=>{const x=rec[n];if(!x)return `<img src="img/body/${g}-${side}-${f}.png" style="opacity:.55;filter:hue-rotate(118deg) saturate(.9)" alt="">`;const p=x.left/x.need;return `<img src="img/body/${g}-${side}-${f}.png" style="opacity:${(.35+.65*p).toFixed(2)};${p<.5?'filter:hue-rotate(28deg) saturate(1.3)':''}" alt="">`}).join('')}</div><div class="cap">${cap}</div></div>`}
 function recCard(){const rec=recovery(),tired=Object.entries(rec).sort((a,b)=>b[1].left-a[1].left);
   const fresh=['Brust','Rücken','Schultern','Quadrizeps','Beinbeuger','Gesäß','Bizeps','Trizeps','Bauch','Waden'].filter(m=>!rec[m]);
   return `<div class="body">${bodyRecImg('front',rec,'Vorne')}${bodyRecImg('back',rec,'Hinten')}</div>
-  <div class="lg"><span><i style="background:#e5322d"></i>gerade belastet</span><span><i style="background:#f0a33a"></i>fast erholt</span><span><i style="background:var(--mb)"></i>erholt</span></div>
+  <div class="lg"><span><i style="background:#e5322d"></i>gerade belastet</span><span><i style="background:#f0a33a"></i>fast erholt</span><span><i style="background:#3cb46e"></i>erholt</span></div>
   ${tired.length?`<div class="sm" style="text-align:center">${tired.map(([m,x])=>`<span class="chip" style="margin:2px">${esc(m)} · noch ${Math.ceil(x.left)} h</span>`).join('')}</div>`:''}
   <div class="sm" style="text-align:center;margin-top:6px"><b>Bereit:</b> ${fresh.length?fresh.map(esc).join(', '):'–'}</div>`}
 function balanceTip(){const ws=S.workouts.filter(w=>w.start>=Date.now()-14*864e5);if(ws.length<2)return '';const ms=muscleSets(ws);
