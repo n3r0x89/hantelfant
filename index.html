@@ -1108,6 +1108,59 @@ let recapBlob=null,recapUrl=null;
 async function openRecap(){openSheet(()=>`${head('Wochenrückblick')}<div class="empty">Bild wird erstellt …</div>`);
   try{await document.fonts?.ready}catch(e){}const{c,last}=await recapCanvas();recapBlob=await new Promise(r=>c.toBlob(r,'image/png'));if(recapUrl)URL.revokeObjectURL(recapUrl);recapUrl=URL.createObjectURL(recapBlob);
   sheets.pop();openSheet(()=>`${head(last?'Rückblick letzte Woche':'Wochenrückblick')}<img src="${recapUrl}" alt="Wochenrückblick" style="width:100%;border-radius:12px;display:block"><button class="pri" style="width:100%;margin-top:12px" data-act="shareRecap"><img class="ic" src="img/ic/share.png" alt="" style="width:22px;height:22px"> Teilen</button><button style="width:100%;margin-top:8px" data-act="saveRecap">Bild speichern</button>`)}
+/* ---------- Monatsrückblick ---------- */
+const MNAME=k=>{const[y,m]=k.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('de-DE',{month:'long',year:'numeric'})};
+const mKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const mRange=k=>{const[y,m]=k.split('-').map(Number);return[new Date(y,m-1,1).getTime(),new Date(y,m,1).getTime()]};
+const mPrev=k=>{const[y,m]=k.split('-').map(Number);return mKey(new Date(y,m-2,1).getTime())};
+const mNext=k=>{const[y,m]=k.split('-').map(Number);return mKey(new Date(y,m,1).getTime())};
+function mStats(k){const[a,b]=mRange(k),ws=S.workouts.filter(w=>w.start>=a&&w.start<b);
+  return{ws,n:ws.length,t:ws.reduce((s,w)=>s+(w.end-w.start),0),v:ws.reduce((s,w)=>s+wVol(w),0),sets:ws.reduce((s,w)=>s+wSets(w),0),prs:ws.reduce((s,w)=>s+(w.prs||[]).length,0),wk:(b-a)/(7*DAY)}}
+function monthReview(k){const M=mStats(k),P=mStats(mPrev(k)),ws=M.ws,tips=[];
+  const ms=muscleSets(ws),MAJ=['Brust','Rücken','Schultern','Quadrizeps','Beinbeuger','Gesäß','Bizeps','Trizeps','Bauch'];
+  const perWk=M.n/M.wk;
+  // Fortschritt je Übung: bestes geschätztes 1RM erste vs. letzte Einheit im Monat
+  const hist={};for(const w of ws.slice().sort((x,y)=>x.start-y.start))for(const e of w.exercises){const best=Math.max(0,...e.sets.filter(s=>s.t!=='W'&&s.kg&&s.reps).map(s=>e1(s.kg,s.reps)));if(best)(hist[e.exId]=hist[e.exId]||[]).push(best)}
+  const prog=[],stuck=[];for(const[id,h]of Object.entries(hist)){if(h.length<2)continue;const d=(h[h.length-1]-h[0])/h[0];if(d>0.015)prog.push([id,d]);else if(h.length>=3&&d<=0.005)stuck.push(id)}
+  prog.sort((x,y)=>y[1]-x[1]);
+  // RIR
+  const rirs=ws.flatMap(w=>w.exercises.flatMap(e=>e.sets.filter(s=>s.t!=='W'&&s.rir!=null&&s.rir!=='').map(s=>+s.rir)));
+  // Tipps
+  if(M.n&&perWk<2)tips.push(['Regelmäßiger trainieren',`Im Schnitt ${fmt(perWk,1)} Trainings pro Woche. Mit 2–3 festen Tagen (z. B. Mo/Mi/Fr) kommst du deutlich schneller voran.`]);
+  const low=MAJ.filter(m=>(ms[m]||0)/M.wk<4);
+  if(M.n>=4&&low.length)tips.push(['Zu wenig trainiert',`${low.slice(0,4).join(', ')} hatten weniger als 4 Sätze pro Woche. Für Muskelaufbau sind etwa 10 Sätze pro Woche und Muskel ein guter Richtwert.`,low.slice(0,2)]);
+  const push=(ms.Brust||0)+(ms.Schultern||0)*.5,pull=ms['Rücken']||0;
+  if(M.n>=4&&push>pull*1.6&&push>10)tips.push(['Zu wenig Rückentraining',`Auf ${fmt(push,0)} Drück-Sätze kamen nur ${fmt(pull,0)} Rücken-Sätze. Ein ausgeglichenes Verhältnis schont die Schultern.`,['Rücken']]);
+  if(tips.some(t=>t[0]==='Zu wenig Rückentraining')){const t=tips.find(t=>t[0]==='Zu wenig trainiert');if(t)t[2]=t[2].filter(m=>m!=='Rücken').concat(low.filter(m=>m!=='Rücken'&&!t[2].includes(m))).slice(0,2)}
+  if(stuck.length)tips.push(['Keine Steigerung',`${stuck.slice(0,3).map(id=>EX(id).n).join(', ')}: seit mehreren Einheiten kein Fortschritt. Probier einen anderen Wiederholungsbereich, eine Variante oder eine leichte Woche (Deload).`]);
+  if(rirs.length>=15){const f=rirs.filter(r=>r===0).length/rirs.length,e=rirs.filter(r=>r>=3).length/rirs.length;
+    if(f>.4)tips.push(['Oft bis zum Versagen',`${Math.round(f*100)} % deiner Sätze mit RIR 0. Lass öfter 1–2 Wiederholungen im Tank – das erholt sich besser und bringt genauso viel.`]);
+    else if(e>.5)tips.push(['Da geht noch mehr',`Bei ${Math.round(e*100)} % deiner Sätze wären noch 3+ Wiederholungen gegangen. Erhöh das Gewicht ruhig etwas.`])}
+  const avgT=M.n?M.t/M.n:0;if(avgT>100*60000)tips.push(['Lange Einheiten',`Ein Training dauerte im Schnitt ${dur(avgT)}. Kürzere Pausen oder Supersätze halten die Einheit unter 75 Minuten.`]);
+  if(M.n&&!tips.length)tips.push(['Starker Monat','Dein Training ist ausgewogen und du machst Fortschritte – weiter so! Wenn du neue Reize willst, tausch 1–2 Übungen gegen Varianten.']);
+  // Körpergewicht
+  const[a,b]=mRange(k),mw=(S.measures||[]).filter(x=>x.kg&&x.t>=a&&x.t<b).sort((x,y)=>x.t-y.t);const kgD=mw.length>=2?mw[mw.length-1].kg-mw[0].kg:null;
+  return{M,P,ms,MAJ,prog,stuck,tips,perWk,kgD}}
+const cmp=(a,b,f=x=>x)=>{if(!b)return '';const d=Math.round((a-b)/b*100);return `<span class="sm" style="color:${d>=0?'var(--grn,#3cb46e)':'var(--mute)'}">${d>=0?'▲':'▼'} ${Math.abs(d)} %</span>`};
+function mrSheet(k){const R=monthReview(k),{M,P}=R,used=new Set(S.workouts.flatMap(w=>w.exercises.map(e=>e.exId)));
+  const first=S.workouts.length?mKey(Math.min(...S.workouts.map(w=>w.start))):k,canPrev=k>first,canNext=k<mKey(Date.now());
+  const mx=Math.max(1,...R.MAJ.map(m=>R.ms[m]||0));
+  const cnt={};for(const w of M.ws)for(const e of w.exercises)cnt[e.exId]=(cnt[e.exId]||0)+e.sets.length;const top=Object.entries(cnt).sort((p,q)=>q[1]-p[1]).slice(0,5);
+  return `${head('Monatsrückblick')}
+  <div class="row" style="margin-bottom:10px"><button class="ghost" data-act="mrGo" data-k="${mPrev(k)}" ${canPrev?'':'disabled style="visibility:hidden"'}>‹</button><b class="grow" style="text-align:center;font-size:20px">${MNAME(k)}</b><button class="ghost" data-act="mrGo" data-k="${mNext(k)}" ${canNext?'':'disabled style="visibility:hidden"'}>›</button></div>
+  ${!M.n?'<div class="empty">In diesem Monat gab es kein Training.</div>':`
+  <div class="stats"><div class="stat"><b>${M.n}</b><span>Trainings ${cmp(M.n,P.n)}</span></div><div class="stat"><b>${M.sets}</b><span>Sätze ${cmp(M.sets,P.sets)}</span></div><div class="stat"><b>${M.prs}</b><span>Rekorde</span></div></div>
+  <div class="stats" style="margin-top:8px"><div class="stat"><b>${vol(M.v)}</b><span>Volumen ${cmp(M.v,P.v)}</span></div><div class="stat"><b>${fmt(M.t/36e5,1)} h</b><span>Zeit ${cmp(M.t,P.t)}</span></div><div class="stat"><b>${fmt(R.perWk,1)}</b><span>pro Woche</span></div></div>
+  ${R.kgD!=null?`<div class="sm mute" style="margin:8px 2px">Körpergewicht ${R.kgD>0?'+':''}${fmt(R.kgD,1)} kg im Monat</div>`:''}
+  <div class="sec">Sätze pro Muskelgruppe</div><div class="card">${R.MAJ.map(m=>{const n=R.ms[m]||0;return `<div class="row" style="gap:8px;margin:3px 0"><span class="sm" style="width:92px">${m}</span><div class="grow" style="background:var(--card2);border-radius:4px;height:10px"><div style="width:${Math.max(n/mx*100,n?0:4)}%;height:10px;border-radius:4px;background:${n/M.wk<4?'var(--yel)':'var(--red)'}"></div></div><span class="sm mute" style="width:34px;text-align:right">${fmt(n,0)}</span></div>`}).join('')}<div class="sm mute" style="margin-top:6px">Gelb = weniger als 4 Sätze pro Woche</div></div>
+  ${R.prog.length?`<div class="sec">Größte Fortschritte</div><div class="card">${R.prog.slice(0,5).map(([id,d])=>`<div class="row" style="margin:4px 0"><span class="grow">${esc(EX(id).n)}</span><b style="color:var(--grn,#3cb46e)">+${Math.round(d*100)} %</b></div>`).join('')}<div class="sm mute" style="margin-top:4px">Geschätztes Maximalgewicht, erste vs. letzte Einheit im Monat</div></div>`:''}
+  <div class="sec">Meiste Sätze</div><div class="card">${top.map(([id,n],i)=>`<div class="row" style="margin:4px 0"><b style="color:var(--red);width:22px">${i+1}.</b><span class="grow">${esc(EX(id).n)}</span><span class="mute sm">${n} Sätze</span></div>`).join('')}</div>`}
+  ${R.tips.length?`<div class="sec">Das kannst du verbessern</div>${R.tips.map(([t,d,mus])=>{const ex=(mus||[]).flatMap(m=>ALL().filter(x=>x.m===m&&avail(x)&&x.ty==='w').sort((a,b)=>used.has(b.id)-used.has(a.id)).slice(0,2));
+    return `<div class="card" style="border-left:4px solid var(--yel)"><b>${esc(t)}</b><div class="sm" style="margin-top:4px">${esc(d)}</div>${ex.length?`<div class="list" style="margin-top:8px">${ex.map(x=>exRow(x,'exInfo')).join('')}</div>`:''}</div>`}).join('')}`:''}`}
+let mrK=null;
+function openMR(k){mrK=k||mPrev(mKey(Date.now()));const pk=mPrev(mKey(Date.now()));if(mrK===pk){S.settings.mrSeen=pk;save()}openSheet(()=>mrSheet(mrK))}
+function mrCard(){const pk=mPrev(mKey(Date.now()));if(new Date().getDate()>10||S.settings.mrSeen===pk)return '';const n=mStats(pk).n;if(!n)return '';
+  return `<div class="card due" data-act="openMR" style="cursor:pointer"><img class="ic" src="img/ic/trophy.png" alt="" style="width:40px;height:40px"><div class="grow"><b>Dein ${MNAME(pk).split(' ')[0]}-Rückblick ist da</b><div class="sm mute">${n} Trainings – sieh dir an, was gut lief und was du verbessern kannst</div></div><span class="mute">›</span></div>`}
 /* ---------- Sheets ---------- */
 let sheets=[];
 function openSheet(fn){sheets.push(fn);drawSheet()}
@@ -1170,7 +1223,7 @@ VIEWS.home=()=>{$('#title').textContent='Hantelfant';
   return `<div class="mute sm" style="margin:-4px 0 12px">${PROF().name?'Hallo '+esc(PROF().name)+' · ':''}${new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</div>
   ${A?`<div class="card live" data-act="go" data-v="train"><div class="grow"><b>Workout läuft</b><div class="sm">${esc(A.name)} · ${actSummary()}</div></div><span class="clock" id="wtime">${clock((Date.now()-A.start)/1000)}</span></div>`
      :`<button class="pri" style="width:100%;min-height:56px;font-size:18px;margin-bottom:${last?6:12}px" data-act="go" data-v="train">Training starten</button>${last?`<button style="width:100%;margin-bottom:12px" data-act="repeatLast">↻ Wiederholen: ${esc(last.name.replace(/ \(Deload\)$/,''))}</button>`:''}`}
-  ${planCard()}
+  ${A?'':mrCard()}${planCard()}
   ${backupDue()?`<div class="card due" data-act="openBackup" style="cursor:pointer"><img class="ic" src="img/ic/backup.png" alt="" style="width:40px;height:40px"><div class="grow"><b>Zeit für ein Backup</b><div class="sm mute">Deine Daten liegen nur auf diesem Handy – sichere sie einmal im Monat.</div></div><span class="mute">›</span></div>`:''}
   ${ciDue()?`<div class="card due" data-act="openCi" style="cursor:pointer"><img class="ic" src="img/ic/camera.png" alt="" style="width:40px;height:40px"><div class="grow"><b>Wöchentlicher Check-in</b><div class="sm mute">Foto und Gewicht für diese Woche fehlen noch</div></div><span class="mute">›</span></div>`:''}
   <div class="stats"><div class="stat"><b>${ws.length}</b><span>Trainings diese Woche</span></div><div class="stat"><b>${sets}</b><span>Sätze</span></div><div class="stat"><b>${vol(v)}</b><span>Volumen</span></div></div>
@@ -1192,6 +1245,7 @@ VIEWS.history=()=>{$('#title').textContent='Verlauf';
   let streak=0;for(let k=7;k>=0&&weeks[k];k--)streak++;
   return `<div class="stats"><div class="stat"><b>${weeks[7]}</b><span>diese Woche</span></div><div class="stat"><b>${streak} Wo.</b><span>Serie</span></div><div class="stat"><b>${vol(m30.reduce((a,w)=>a+wVol(w),0))}</b><span>Volumen 30 T.</span></div></div>
   <div class="card" style="margin-top:12px;padding-bottom:26px"><div class="sm mute">Trainings pro Woche</div><div class="bars">${weeks.map((c,k)=>`<div class="${c?'':'z'}" style="height:${c/mx*100}%"><span>${k===7?'jetzt':'-'+(7-k)}</span></div>`).join('')}</div></div>
+  <button style="width:100%;margin-top:12px" data-act="openMRcur"><img class="ic" src="img/ic/trophy.png" alt="" style="width:22px;height:22px"> Monatsrückblick</button>
   <div class="sec">${ws.length} Trainings</div>${ws.map(wCard).join('')}`};
 
 let exq='',exm='',exe='';
@@ -1421,6 +1475,7 @@ const ACT={
   openBackup:()=>openSheet(backupSheet),
   doBackup:async(d,el)=>{el.textContent='Wird erstellt …';await doBackup(d.p==='1');sheets=[];drawSheet();render()},
   openRecap:()=>openRecap(),
+  openMR:()=>openMR(),openMRcur:()=>openMR(mKey(Date.now())),mrGo:d=>{mrK=d.k;drawSheet()},
   shareRecap:async()=>{const f=new File([recapBlob],'hantelfant-woche.png',{type:'image/png'});try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Meine Trainingswoche'});return}}catch(e){if(e&&e.name==='AbortError')return}ACT.saveRecap()},
   saveRecap:()=>{try{const a=document.createElement('a');a.href=recapUrl;a.download='hantelfant-woche.png';document.body.appendChild(a);a.click();a.remove()}catch(e){info('Bild lange antippen und „Sichern“ wählen.')}},
   ssOn:d=>{const a=S.active.exercises,i=+d.i,g=a[i].ss||a[i+1].ss||uid();a[i].ss=g;a[i+1].ss=g;save();closeSheet()},
