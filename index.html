@@ -94,12 +94,13 @@ main{max-width:720px;margin:0 auto;padding:14px 14px calc(170px + var(--sb))}
 .ck{width:40px;min-height:40px;padding:0;background:var(--card2)}
 tr.done .ck{background:var(--grn);color:#fff}
 .note{min-height:38px;font-size:14px;margin-top:6px;background:transparent;border:1px dashed var(--line)}
+.kbar{position:fixed;left:0;right:0;top:0;z-index:30;display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px #0003}.kbar button{min-height:40px;padding:0 14px}.kbar [data-kb=prev],.kbar [data-kb=next]{font-size:22px;padding:0 12px}body.kb .nav,body.kb .rest{display:none!important}
 .rest{position:fixed;left:10px;right:10px;bottom:calc(96px + var(--sb));z-index:7;max-width:700px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 10px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 30px #0005}
 .rest .big{font-size:32px;flex:1;font-variant-numeric:tabular-nums}
 .rest button{background:color-mix(in srgb,var(--bg) 15%,transparent);color:inherit;min-height:40px}
 .rest i{position:absolute;left:0;bottom:0;height:4px;background:var(--red);border-radius:0 0 0 14px;transition:width 1s linear}
 </style>
-<div class="rest" id="rest" hidden></div><div class="toast" id="toast" hidden></div>
+<div class="rest" id="rest" hidden></div><div class="kbar" id="kbar" hidden><button data-kb="prev" aria-label="Vorheriges Feld">‹</button><button data-kb="next" aria-label="Nächstes Feld">›</button><span class="sm" id="kbrest" style="flex:1;text-align:center;color:var(--mute)"></span><button data-kb="check" id="kbcheck">✓ Satz</button><button data-kb="done" class="pri">Fertig</button></div><div class="toast" id="toast" hidden></div>
 
 <style>
 .sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -1331,15 +1332,31 @@ VIEWS.settings=()=>{$('#title').textContent='Profil';const st=S.settings;if(offS
   <button class="danger" data-act="wipe">Alle Daten löschen</button></div>`};
 
 /* ---------- Rendern & Timer ---------- */
-function render(){$('#main').innerHTML=VIEWS[view]();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));$('#nav .mid').classList.toggle('live',!!S.active);wakeSync();$('#topx').innerHTML=S.active&&view==='train'?`<div style="text-align:right;line-height:1.1"><div class="clock" id="wtime">${clock((Date.now()-S.active.start)/1000)}</div><div class="mute sm" id="wsum">${actSummary()}</div></div>`:S.active&&view!=='home'?`<button class="pri" data-act="go" data-v="train">Workout <img class="ic" src="img/ic/stopwatch.png" alt="" style="width:18px;height:18px"></button>`:''}
+function render(){const y=scrollY,same=render._v===view,ae=document.activeElement;render._v=view;if(ae&&ae!==document.body&&$('#main').contains(ae))ae.blur();$('#main').innerHTML=VIEWS[view]();if(same&&Math.abs(scrollY-y)>2)scrollTo(0,y);document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));$('#nav .mid').classList.toggle('live',!!S.active);wakeSync();$('#topx').innerHTML=S.active&&view==='train'?`<div style="text-align:right;line-height:1.1"><div class="clock" id="wtime">${clock((Date.now()-S.active.start)/1000)}</div><div class="mute sm" id="wsum">${actSummary()}</div></div>`:S.active&&view!=='home'?`<button class="pri" data-act="go" data-v="train">Workout <img class="ic" src="img/ic/stopwatch.png" alt="" style="width:18px;height:18px"></button>`:''}
 let rest=null,ac=null;
 function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
 function beep(){try{vibrate();if(!ac)return;[0,.3,.6].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.25,ac.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d+.25);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.26)})}catch(e){}}
 function vibrate(){try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
 function startRest(sec){if(!sec||!on('rest'))return;rest={end:Date.now()+sec*1000,total:sec};drawRest()}
 function drawRest(){const el=$('#rest');if(!rest){el.hidden=true;return}const left=(rest.end-Date.now())/1000;
-  if(left<=0){rest=null;el.hidden=true;beep();return}
-  el.hidden=false;el.innerHTML=`<span class="sm">Pause</span><span class="big">${clock(left)}</span><button data-act="restAdd" data-s="-15">−15</button><button data-act="restAdd" data-s="15">+15</button><button data-act="restSkip">Weiter</button><i style="width:${left/rest.total*100}%"></i>`}
+  if(left<=0){rest=null;el.hidden=true;{const k=$('#kbrest');if(k)k.textContent=''}beep();return}
+  {const k=$('#kbrest');if(k)k.textContent='Pause '+clock(left)}el.hidden=false;el.innerHTML=`<span class="sm">Pause</span><span class="big">${clock(left)}</span><button data-act="restAdd" data-s="-15">−15</button><button data-act="restAdd" data-s="15">+15</button><button data-act="restSkip">Weiter</button><i style="width:${left/rest.total*100}%"></i>`}
+
+/* ---------- Tastatur-Leiste (iPhone-Zahlenfeld hat kein "Fertig") ---------- */
+(()=>{const bar=$('#kbar'),vv=window.visualViewport,touch=matchMedia('(pointer:coarse)').matches;
+  const isTxt=el=>el&&el.matches&&el.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),textarea');
+  const fields=()=>[...document.querySelectorAll('#sheetCard input:not([type=checkbox]):not([type=file]),#sheetCard textarea')].length&&sheets.length?[...document.querySelectorAll('#sheetCard input:not([type=checkbox]):not([type=file]),#sheetCard textarea')]:[...document.querySelectorAll('#main input:not([type=checkbox]):not([type=file]):not([type=range]),#main textarea')].filter(e=>e.offsetParent);
+  const place=()=>{if(bar.hidden)return;const h=bar.offsetHeight,top=vv?vv.offsetTop+vv.height-h:innerHeight-h;bar.style.transform=`translateY(${Math.max(0,top)}px)`};
+  const upd=()=>{const el=document.activeElement,on=touch&&isTxt(el);document.body.classList.toggle('kb',on);bar.hidden=!on;
+    if(on){const set=el.dataset.f==='set'&&S.active&&S.active.exercises[el.dataset.i]?.sets[el.dataset.j];$('#kbcheck').hidden=!set||set.done;requestAnimationFrame(place)}};
+  document.addEventListener('focusin',()=>setTimeout(upd,0));document.addEventListener('focusout',()=>setTimeout(upd,60));
+  if(vv){vv.addEventListener('resize',place);vv.addEventListener('scroll',place)}
+  bar.addEventListener('pointerdown',e=>e.preventDefault());bar.addEventListener('mousedown',e=>e.preventDefault());
+  bar.addEventListener('click',e=>{const b=e.target.closest('[data-kb]');if(!b)return;const el=document.activeElement,k=b.dataset.kb;
+    if(k==='done'){el&&el.blur();return}
+    if(k==='prev'||k==='next'){const f=fields(),i=f.indexOf(el),n=f[i+(k==='next'?1:-1)];if(n){n.focus({preventScroll:false});n.scrollIntoView({block:'center',behavior:'smooth'})}else el.blur();return}
+    if(k==='check'&&el&&el.dataset.f==='set'){const{i,j}=el.dataset;el.blur();const s=S.active.exercises[i].sets[j];if(!s.done)ACT.check({i,j})}});
+})();
 setInterval(()=>{if(S.active){const t=$('#wtime');if(t)t.textContent=clock((Date.now()-S.active.start)/1000)}if(rest)drawRest()},1000);
 
 /* ---------- Aktionen ---------- */
