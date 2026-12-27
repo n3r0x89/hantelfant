@@ -3,6 +3,7 @@ const newAE=(exId,o={})=>{const ex=EX(exId),n=o.sets||3,L=lastSession(exId),prev
   const f=v=>v?fmt(v,2):'';let k=0;
   const sets=[...Array(n)].map((_,j)=>{const p=prev[j]&&prev.length>=n?prev[j]:(nw[k++]||nw.at(-1));
     return p?{t:prev.length>=n&&prev[j]&&prev[j].t||'N',kg:f(p.kg),reps:p.reps?String(p.reps):'',sec:p.sec?String(p.sec):'',min:f(p.min),km:f(p.km),done:false}:{t:'N',kg:'',reps:'',sec:'',min:'',km:'',done:false}});
+  if(Array.isArray(o.plan))o.plan.forEach((p,j)=>{if(!sets[j]||!p)return;for(const k of ['kg','reps','sec','min','km'])if(p[k]!=null&&p[k]!=='')sets[j][k]=String(p[k])});
   return{exId,rmin:o.rmin||(ex.ty==='w'?8:10),rmax:o.rmax||(ex.ty==='w'?12:15),rest:(S.restBy&&S.restBy[exId])||o.rest||S.settings.rest,note:L&&L.e.note||'',sets}};
 function startW(name,items,rid){
   if(S.active){ask('Es läuft schon ein Training. Verwerfen und neu starten?','Neu starten',()=>{S.active=null;startW(name,items,rid)});return}
@@ -22,12 +23,23 @@ function pickList(){const l=filt(pick.q,pick.e,pick.m),row=x=>exRow(x,'pickToggl
   if(!pick.q&&!pick.e&&!pick.m){const ids=[];for(const w of sorted())for(const e of w.exercises)if(!ids.includes(e.exId)&&MAP[e.exId])ids.push(e.exId);if(ids.length)rec=`<div class="sec">Zuletzt verwendet</div>${ids.slice(0,8).map(id=>row(EX(id))).join('')}<div class="sec">Alle Übungen</div>`}
   return hiddenNote(filt(pick.q,pick.e,pick.m,1).length,l.length,'showAllEq')+rec+((pick.q?l.map(row).join(''):grouped(l,row))||'<div class="empty">Nichts gefunden – lege sie unter „Übungen“ als eigene an.</div>')}
 let draft=null;
+const RKEYS=t=>t==='w'?[['kg','kg'],['reps','Wdh.']]:t==='r'?[['reps','Wdh.']]:t==='t'?[['sec','Sek.']]:[['min','Min'],['km','km']];
+function rRows(it){if(!it._rows){const base=newAE(it.exId,it).sets.map(x=>({kg:x.kg,reps:x.reps,sec:x.sec,min:x.min,km:x.km}));it._rows=base}return it._rows}
+function rItemCard(it,i){const ex=EX(it.exId),K=RKEYS(ex.ty),rows=rRows(it),sg=suggest({exId:it.exId,rmin:it.rmin,rmax:it.rmax});
+  return `<div class="card"><div class="row">${thumb(ex)}<b class="grow">${esc(ex.n)}</b><button class="ghost" data-act="rMove" data-i="${i}" data-d="-1" aria-label="nach oben">↑</button><button class="ghost" data-act="rMove" data-i="${i}" data-d="1" aria-label="nach unten">↓</button><button class="danger" data-act="rDel" data-i="${i}" aria-label="entfernen">✕</button></div>
+  ${sg&&sg.up&&!it._edited?`<div class="sm" style="margin:8px 0 2px;display:flex;gap:8px;align-items:center"><span class="grow mute">Vorschlag: <b style="color:var(--ink)">${fmt(sg.kg)} kg × ${sg.reps}</b><br>${esc(sg.why)}</span><button class="ghost sm" data-act="rSug" data-i="${i}" data-kg="${sg.kg}" data-r="${sg.reps}">Übernehmen</button></div>`:''}
+  <table class="sets"><thead><tr><th>Satz</th>${K.map(([,l])=>`<th>${l}</th>`).join('')}<th></th></tr></thead><tbody>
+  ${rows.map((r,j)=>`<tr><td><span class="setn">${j+1}</span></td>${K.map(([k])=>`<td><input data-f="rrow" data-i="${i}" data-j="${j}" data-k="${k}" inputmode="decimal" value="${esc(r[k]||'')}" placeholder="–"></td>`).join('')}<td><button class="ghost" data-act="rRowDel" data-i="${i}" data-j="${j}" aria-label="Satz löschen" ${rows.length<2?'disabled':''}>✕</button></td></tr>`).join('')}</tbody></table>
+  <button style="width:100%;margin-top:6px" data-act="rRowAdd" data-i="${i}">+ Satz</button>
+  <div class="row sm" style="margin-top:8px;gap:8px;cursor:pointer" data-act="rOpt" data-i="${i}"><span class="grow mute">Ziel ${it.rmin}–${it.rmax} ${ex.ty==='t'?'Sek.':'Wdh.'} · Pause ${it.rest} s</span><span class="mute">${it._opt?'▴':'Ändern ▾'}</span></div>
+  ${it._opt?`<div class="grid4" style="grid-template-columns:repeat(3,1fr)">${[['rmin',ex.ty==='t'?'Ziel min':'Wdh. min'],['rmax',ex.ty==='t'?'Ziel max':'Wdh. max'],['rest','Pause s']].map(([k,l])=>`<label>${l}<input data-f="ritem" data-k="${k}" data-i="${i}" inputmode="numeric" value="${it[k]}"></label>`).join('')}</div>`:''}
+  ${i<draft.items.length-1?`<label class="row sm" style="margin-top:8px;gap:8px"><input type="checkbox" data-f="rss" data-i="${i}" ${it.ss?'checked':''} style="width:22px;min-height:22px"> Supersatz mit der nächsten Übung</label>`:''}</div>`}
+
 function routineSheet(){return `${head(draft.isNew?'Neue Routine':'Routine bearbeiten')}
   <label class="lbl">Name</label><input data-f="rname" value="${esc(draft.name)}" placeholder="z. B. Push A">
   <label class="lbl">Ordner</label>${(()=>{const L=FOLDERS();const nf=draft.newF||(draft.folder&&!L.includes(draft.folder));return `<select data-f="rfsel"><option value="">Ohne Ordner</option>${L.map(f=>`<option ${!nf&&draft.folder===f?'selected':''}>${esc(f)}</option>`).join('')}<option value="__new" ${nf?'selected':''}>+ Neuer Ordner …</option></select>${nf?`<input data-f="rfolder" id="rfNew" value="${esc(draft.folder||'')}" placeholder="Name des Ordners, z. B. Push/Pull/Beine" style="margin-top:6px">`:''}`})()}
   <div class="sec">Übungen</div>
-  ${draft.items.map((it,i)=>`<div class="card"><div class="row">${thumb(EX(it.exId))}<b class="grow">${esc(EX(it.exId).n)}</b><button class="ghost" data-act="rMove" data-i="${i}" data-d="-1" aria-label="nach oben">↑</button><button class="ghost" data-act="rMove" data-i="${i}" data-d="1" aria-label="nach unten">↓</button><button class="danger" data-act="rDel" data-i="${i}" aria-label="entfernen">✕</button></div>
-  <div class="grid4">${[['sets','Sätze'],['rmin','Wdh. min'],['rmax','Wdh. max'],['rest','Pause s']].map(([k,l])=>`<label>${l}<input data-f="ritem" data-k="${k}" data-i="${i}" inputmode="numeric" value="${it[k]}"></label>`).join('')}</div>${i<draft.items.length-1?`<label class="row sm" style="margin-top:8px;gap:8px"><input type="checkbox" data-f="rss" data-i="${i}" ${it.ss?'checked':''} style="width:22px;min-height:22px"> Supersatz mit der nächsten Übung</label>`:''}</div>`).join('')||'<div class="empty">Noch leer.</div>'}
+  ${draft.items.map((it,i)=>rItemCard(it,i)).join('')||'<div class="empty">Noch leer.</div>'}
   <button style="width:100%" data-act="rAdd">+ Übungen hinzufügen</button>
   ${routineHints(draft.items)}<button class="pri" style="width:100%;margin-top:10px" data-act="rSave">Routine speichern</button>`}
 function exInfo(id){const ex=EX(id),st=exStats(id),ty=ex.ty;
@@ -57,6 +69,7 @@ function finishNow(){
   for(const e of exs){const ex=EX(e.exId);if(!lastSession(e.exId))continue;const old=exStats(e.exId),nw=exStats(e.exId,[w]);
     if(ex.ty==='w'){if(nw.kg>old.kg)w.prs.push(`${ex.n}: ${fmt(nw.kg)} kg Max.`);if(nw.e1>old.e1+.01)w.prs.push(`${ex.n}: 1RM ≈ ${fmt(nw.e1,1)} kg`)}
     else if(ex.ty==='r'&&nw.reps>old.reps)w.prs.push(`${ex.n}: ${nw.reps} Wdh.`)}
+  {const r=S.routines.find(x=>x.id===A.routineId);if(r)for(const it of r.items)delete it.plan}
   S.workouts.push(w);S.active=null;rest=null;drawRest();save();const neu=achCheck();view='home';render();
   openSheet(()=>`<div style="text-align:center;padding:10px 0"><div><img class="ic" src="img/ic/fant-cheer.png" alt="" style="width:110px;height:110px"></div><h1>Törööö!</h1><p class="mute">${esc(w.name)}</p></div>
   <div class="stats"><div class="stat"><b>${dur(w.end-w.start)}</b><span>Dauer</span></div><div class="stat"><b>${vol(wVol(w))}</b><span>Volumen</span></div><div class="stat"><b>${wSets(w)}</b><span>Sätze</span></div></div>
@@ -193,7 +206,11 @@ const ACT={
   rAdd:()=>openPicker(ids=>{ids.forEach(id=>{const t=EX(id).ty;draft.items.push({exId:id,sets:3,rmin:t==='w'?8:10,rmax:t==='w'?12:15,rest:S.settings.rest})})}),
   rMove:d=>{const a=draft.items,i=+d.i,j=i+ +d.d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];drawSheet()},
   rDel:d=>{draft.items.splice(+d.i,1);drawSheet()},
-  rSave:()=>{if(!draft.name.trim())draft.name='Routine '+(S.routines.length+1);const{isNew,newF,...r}=draft;if(r.folder){S.folders=S.folders||[];if(!S.folders.includes(r.folder))S.folders.push(r.folder)}const i=S.routines.findIndex(x=>x.id===r.id);i<0?S.routines.push(r):S.routines[i]=r;save();sheets=[];drawSheet();view='train';render()},
+  rRowAdd:d=>{const it=draft.items[d.i],r=rRows(it),l=r[r.length-1]||{};r.push({...l});it._edited=1;drawSheet()},
+  rRowDel:d=>{const it=draft.items[d.i],r=rRows(it);if(r.length<2)return;r.splice(+d.j,1);it._edited=1;drawSheet()},
+  rOpt:d=>{const it=draft.items[d.i];it._opt=!it._opt;drawSheet()},
+  rSug:d=>{const it=draft.items[d.i];for(const r of rRows(it)){r.kg=fmt(+d.kg);r.reps=String(d.r)}it._edited=1;drawSheet()},
+  rSave:()=>{if(!draft.name.trim())draft.name='Routine '+(S.routines.length+1);for(const it of draft.items){if(it._rows){it.sets=it._rows.length;if(it._edited)it.plan=it._rows.map(r=>({...r}));}delete it._rows;delete it._edited;delete it._opt}const{isNew,newF,...r}=draft;if(r.folder){S.folders=S.folders||[];if(!S.folders.includes(r.folder))S.folders.push(r.folder)}const i=S.routines.findIndex(x=>x.id===r.id);i<0?S.routines.push(r):S.routines[i]=r;save();sheets=[];drawSheet();view='train';render()},
   newCustom:()=>{const c={n:exq,m:exm||'Brust',e:exe||'Maschine',ty:'w'};window._c=c;openSheet(()=>`${head('Eigene Übung')}
     <label class="lbl">Name (z. B. Gerät aus deinem Studio)</label><input data-f="cf" data-k="n" value="${esc(c.n)}" placeholder="z. B. Gym80 Brustpresse sitzend">
     <label class="lbl">Muskelgruppe</label><select data-f="cf" data-k="m">${MUSCLES.map(x=>`<option ${x===c.m?'selected':''}>${x}</option>`).join('')}</select>
@@ -221,7 +238,7 @@ document.addEventListener('touchend',()=>{if(!swp)return;const {tr,dx,on}=swp;sw
   if(dx<-Math.min(110,tr.offsetWidth*.3)){const i=+tr.dataset.i,j=+tr.dataset.j,e=S.active.exercises[i];tr.style.setProperty('--sx',-tr.offsetWidth+'px');
     setTimeout(()=>{undoSet={i,j,s:e.sets[j]};e.sets.splice(j,1);save();render();toast('Satz gelöscht','undoDel')},150)}
   else{tr.classList.remove('sw');tr.style.removeProperty('--sx')}});
-document.addEventListener('focusin',e=>{const el=e.target;if(el.matches&&el.matches('input[data-f="set"],input[data-f="ritem"],input[data-f="aeRest"]')&&el.value){const sel=()=>{try{el.setSelectionRange(0,el.value.length)}catch(x){el.select()}};sel();setTimeout(sel,30)}});
+document.addEventListener('focusin',e=>{const el=e.target;if(el.matches&&el.matches('input[data-f="set"],input[data-f="ritem"],input[data-f="rrow"],input[data-f="aeRest"]')&&el.value){const sel=()=>{try{el.setSelectionRange(0,el.value.length)}catch(x){el.select()}};sel();setTimeout(sel,30)}});
 document.addEventListener('input',e=>{const el=e.target,d=el.dataset,v=el.value;
   switch(d.f){
     case'set':S.active.exercises[d.i].sets[d.j][d.k]=v;save();{const s=$('#wsum');if(s)s.textContent=actSummary()}break;
@@ -235,6 +252,7 @@ document.addEventListener('input',e=>{const el=e.target,d=el.dataset,v=el.value;
     case'rname':draft.name=v;break;
     case'rfolder':draft.folder=v.trim();break;
     case'rfsel':if(v==='__new'){draft.newF=1;draft.folder='';drawSheet();setTimeout(()=>{const i=$('#rfNew');if(i)i.focus()},50)}else{draft.newF=0;draft.folder=v;drawSheet()}break;
+    case'rrow':{const it=draft.items[d.i];rRows(it)[d.j][d.k]=v.trim().replace('.',',');it._edited=1;break}
     case'ritem':draft.items[d.i][d.k]=num(v)||0;if(d.k==='rest'&&num(v))(S.restBy=S.restBy||{})[draft.items[d.i].exId]=num(v);break;
     case'cf':window._c[d.k]=v;break;
     case'plkg':plate.kg=num(v);$('#plRes').innerHTML=plateRes();break;
