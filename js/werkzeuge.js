@@ -59,6 +59,32 @@ let recapBlob=null,recapUrl=null;
 async function openRecap(){openSheet(()=>`${head('Wochenrückblick')}<div class="empty">Bild wird erstellt …</div>`);
   try{await document.fonts?.ready}catch(e){}const{c,last}=await recapCanvas();recapBlob=await new Promise(r=>c.toBlob(r,'image/png'));if(recapUrl)URL.revokeObjectURL(recapUrl);recapUrl=URL.createObjectURL(recapBlob);
   sheets.pop();openSheet(()=>`${head(last?'Rückblick letzte Woche':'Wochenrückblick')}<img src="${recapUrl}" alt="Wochenrückblick" style="width:100%;border-radius:12px;display:block"><button class="pri" style="width:100%;margin-top:12px" data-act="shareRecap"><img class="ic" src="img/ic/share.png" alt="" style="width:22px;height:22px"> Teilen</button><button style="width:100%;margin-top:8px" data-act="saveRecap">Bild speichern</button>`)}
+/* ---------- Nächste Routine vorschlagen ---------- */
+const rBase=n=>String(n||'').replace(/ \(Deload\)$/,'');
+function routineRank(){const rs=S.routines.filter(r=>r.items&&r.items.length);if(rs.length<2)return[];
+  const now=Date.now(),rec=recovery(),ws=sorted();
+  const lastOf=r=>ws.find(w=>w.routineId===r.id||(!w.routineId&&rBase(w.name)===r.name));
+  // Reihenfolge: nach der zuletzt trainierten Routine kommt die nächste im selben Ordner
+  const lastW=ws.find(w=>rs.some(r=>w.routineId===r.id||rBase(w.name)===r.name)),lastR=lastW&&rs.find(r=>lastW.routineId===r.id||rBase(lastW.name)===r.name);
+  let nextId=null;if(lastR){const grp=rs.filter(r=>(r.folder||'')===(lastR.folder||''));if(grp.length>1)nextId=grp[(grp.indexOf(lastR)+1)%grp.length].id}
+  return rs.map(r=>{const l=lastOf(r),days=l?(now-l.start)/DAY:null,mw={};
+    for(const it of r.items){const m=EX(it.exId).m;if(!MUSCLES.includes(m)||m==='Ganzkörper'||m==='Cardio')continue;mw[m]=(mw[m]||0)+(+it.sets||3)}
+    const tot=Object.values(mw).reduce((a,b)=>a+b,0)||1;let ready=0;const tired=[];
+    for(const[m,w]of Object.entries(mw)){const x=rec[m],f=x?Math.max(0,1-x.left/x.need):1;ready+=f*w/tot;if(f<0.75)tired.push([m,x.left])}
+    if(!Object.keys(mw).length)ready=1;
+    const rot=r.id===nextId,score=ready*5+Math.min(days??10,10)*0.4+(rot?2.5:0)-(days!=null&&days<0.75?6:0);
+    return{r,days,ready,tired:tired.sort((a,b)=>b[1]-a[1]),rot,score,mus:Object.keys(mw).sort((a,b)=>mw[b]-mw[a])}}).sort((a,b)=>b.score-a.score)}
+const agoTxt=d=>{if(d==null)return 'noch nie trainiert';const t=new Date(Date.now()-d*DAY),c=Math.round((new Date(new Date().toDateString())-new Date(t.toDateString()))/DAY);return c<=0?'heute schon trainiert':c===1?'zuletzt gestern':`zuletzt vor ${c} Tagen`};
+function nextWhy(x){const p=[];if(x.rot)p.push('nächste in deiner Reihenfolge');
+  if(x.tired.length)p.push(`${x.tired.slice(0,2).map(([m,h])=>`${m} noch ${Math.ceil(h)} h`).join(', ')}`);else p.push(`${x.mus.slice(0,3).join(', ')} erholt`);
+  p.push(agoTxt(x.days));return p.join(' · ')}
+function nextCard(){if(S.active)return '';const L=routineRank();if(!L.length)return '';
+  const P=on('plan')?WPL():null,rid=P&&planRid(todayWd());if(rid){const t0=new Date(new Date().toDateString()).getTime();if(!S.workouts.some(w=>w.start>=t0&&w.routineId===rid))return ''}
+  const x=L[0];return `<div class="card" style="margin-bottom:12px;border:1px solid var(--line)"><div class="row"><img class="ic" src="img/ic/calendar.png" alt="" style="width:42px;height:42px"><div class="grow"><div class="sm mute">Vorschlag für heute</div><b style="font-size:18px">${esc(x.r.name)}</b><div class="sm mute">${esc(nextWhy(x))}</div></div><button class="pri" data-act="startRoutine" data-id="${x.r.id}">Start</button></div>
+  <button class="ghost sm" style="width:100%;margin-top:8px" data-act="nextAll">Alle Routinen vergleichen</button></div>`}
+function nextSheet(){const L=routineRank();return `${head('Welche Routine als Nächstes?')}<div class="sm mute" style="margin-bottom:10px">Bewertet nach Erholung der Muskeln, Reihenfolge im Ordner und wie lange die Routine her ist.</div>
+  <div class="list">${L.map((x,i)=>`<div class="it" data-act="startRoutine" data-id="${x.r.id}"><b style="width:22px;color:${i?'var(--mute)':'var(--red)'}">${i+1}.</b><div class="grow">${esc(x.r.name)}<small>${esc(nextWhy(x))}</small><div style="background:var(--card2);border-radius:4px;height:6px;margin-top:5px"><div style="width:${Math.round(x.ready*100)}%;height:6px;border-radius:4px;background:${x.ready>=.9?'var(--grn)':x.ready>=.6?'var(--yel)':'var(--red)'}"></div></div></div><span class="mute">›</span></div>`).join('')}</div>
+  <div class="sm mute" style="margin-top:8px">Balken = wie erholt die Muskeln dieser Routine sind.</div>`}
 /* ---------- Bilder offline ---------- */
 const IMGC='hantelfant-img';
 function offlineList(){const u=new Set();
@@ -81,7 +107,7 @@ function offCard(){const p=offSt.have==null?null:offSt.total?Math.round(offSt.ha
 function drawOff(){const el=document.getElementById('offCard');if(el)el.outerHTML=offCard()}
 
 /* ---------- Startseite anpassen ---------- */
-const HOMEC=[['mr','Monatsrückblick'],['plan','Wochenplan'],['backup','Backup-Erinnerung'],['ci','Check-in-Erinnerung'],['stats','Zahlen dieser Woche'],['body','Muskelkarte & Erholung'],['tip','Trainingstipp'],['recap','Wochenrückblick teilen'],['last','Letztes Training']];
+const HOMEC=[['next','Vorschlag: nächste Routine'],['mr','Monatsrückblick'],['plan','Wochenplan'],['backup','Backup-Erinnerung'],['ci','Check-in-Erinnerung'],['stats','Zahlen dieser Woche'],['body','Muskelkarte & Erholung'],['tip','Trainingstipp'],['recap','Wochenrückblick teilen'],['last','Letztes Training']];
 function homeOrder(){const h=S.settings.home||{},o=(h.order||[]).filter(k=>HOMEC.some(c=>c[0]===k));for(const[k]of HOMEC)if(!o.includes(k))o.splice(HOMEC.findIndex(c=>c[0]===k),0,k);return o}
 const homeOn=k=>!((S.settings.home||{}).off||{})[k];
 function homeSheet(){const o=homeOrder();return `${head('Startseite anpassen')}<div class="sm mute" style="margin-bottom:10px">Haken = anzeigen. Mit den Pfeilen änderst du die Reihenfolge. „Training starten“ bleibt immer oben.</div>
