@@ -27,3 +27,21 @@ Seite im Handy-Browser öffnen → Menü → „Zum Startbildschirm hinzufügen�
 
 ## Bilder
 Eigene KI-generierte Übungsillustrationen.
+
+## Aufbau
+
+| Datei | Inhalt |
+|---|---|
+| `index.html` | Grundgerüst (Kopf, Navigation, Container) |
+| `css/app.css` | Gesamtes Design |
+| `js/daten.js` | Übungsdatenbank, Bilder-Listen, Übersetzungen |
+| `js/kern.js` | Helfer, Speichern, Geräte, Synonyme, Übungsfamilien |
+| `js/auswertung.js` | Geräte-Einstellungen, Erholung, Rekorde, Tipps, Analyse, Muskelkarte, Routinen teilen |
+| `js/funktionen.js` | Dashboard, Statistiken, Check-in, Profil, Plan-Assistent, Erfolge, Studios, Wochenplan |
+| `js/werkzeuge.js` | Supersätze, Scheibenrechner, Backup, Rückblicke, Bilder offline, Startseite anpassen |
+| `js/ansichten.js` | Ansichten, Rendern, Timer, Tastatur-Leiste |
+| `js/aktionen.js` | Alle Aktionen (Knöpfe), Wischen, Import |
+| `js/cloud.js` | Konto & Cloud-Sync (Supabase), Start der App |
+| `sw.js` | Offline-Speicher & Updates (Version bei jeder Änderung erhöhen) |
+
+Die Skripte werden in dieser Reihenfolge geladen und teilen sich einen gemeinsamen Bereich – die Reihenfolge in `index.html` nicht ändern.
